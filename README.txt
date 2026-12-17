@@ -18,4 +18,5 @@ dropped (magazine-062, magazine-143), four magazines filed as ordinary magazines
 
 Easter eggs and random events (eggs.json, events.json): from the same Open GTA 6 Map data, CC BY 4.0.
 Changes: positions are deliberately blurred into circles (the centre is moved up to 0.7 x radius
-from the real spot) and a district name was added; Polish texts from its l10n-pl.json.
+from the real spot) and a neighbourhood and county name was added from gtadb.org's
+sections data (gtadb.org and contributors, CC BY 4.0); Polish texts from its l10n-pl.json.
