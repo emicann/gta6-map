@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GTA 6 Map</title>
+<link rel="stylesheet" href="leaflet/leaflet.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #2F90B0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  #map { position: absolute; inset: 0; background: #2F90B0; }
+  .hud {
+    background: rgba(15, 20, 30, .82); color: #fff; padding: 6px 10px; border-radius: 6px;
+    font-size: 12px; line-height: 1.4; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-variant-numeric: tabular-nums;
+  }
+  .hud b { color: #ffd166; font-weight: 600; }
+  .title { font-size: 14px; font-weight: 700; letter-spacing: .3px; }
+  .leaflet-bar a.fit { font-size: 16px; line-height: 30px; }
+  .leaflet-control-attribution { font-size: 10px; }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<script src="leaflet/leaflet.js"></script>
+<script>
+  // Tiles: tiles/in-game/{z}/{x}/{y}.webp, native zoom 0-6, 256px, flat (non-geographic) grid.
+  // In CRS.Simple one map unit = one pixel at zoom 0. The land area at zoom 6 spans
+  // tile cols 42-206 and rows 42-198, i.e. units 168-828 (x) and 168-796 (y).
+  const NATIVE_MAX = 6;
+  const bounds = L.latLngBounds([-796, 168], [-168, 828]);
+
+  const map = L.map('map', {
+    crs: L.CRS.Simple,
+    minZoom: 0,
+    maxZoom: NATIVE_MAX + 1,          // 1 extra level of digital zoom beyond the tiles
+    zoomSnap: 1,                      // whole zoom levels only: fractional zooms cause hairline tile seams
+    zoomDelta: 1,
+    wheelPxPerZoomLevel: 120,
+    maxBounds: bounds.pad(0.25),
+    maxBoundsViscosity: 0.8,
+    attributionControl: true,
+  });
+
+  L.tileLayer('tiles/in-game/{z}/{x}/{y}.webp', {
+    tileSize: 256,
+    minZoom: 0,
+    maxZoom: NATIVE_MAX + 1,
+    maxNativeZoom: NATIVE_MAX,
+    noWrap: true,
+    keepBuffer: 4,
+    attribution: 'Map tiles: gtadb.org and contributors, CC BY 4.0 · via GTABase',
+  }).addTo(map)
+    // tiles that don't exist (open sea at the edges): hide them so the sea background shows
+    .on('tileerror', e => { e.tile.style.visibility = 'hidden'; });
+
+  map.fitBounds(bounds);
+
+  // Title
+  const Title = L.Control.extend({
+    onAdd() { const d = L.DomUtil.create('div', 'hud title'); d.textContent = 'GTA 6 Map'; return d; }
+  });
+  new Title({ position: 'topright' }).addTo(map);
+
+  // "Fit whole map" button under the zoom buttons
+  const Fit = L.Control.extend({
+    onAdd() {
+      const bar = L.DomUtil.create('div', 'leaflet-bar');
+      const a = L.DomUtil.create('a', 'fit', bar);
+      a.href = '#'; a.title = 'Show whole map'; a.innerHTML = '&#x2922;';
+      L.DomEvent.on(a, 'click', e => { L.DomEvent.stop(e); map.flyToBounds(bounds, { duration: 0.6 }); });
+      return bar;
+    }
+  });
+  new Fit({ position: 'topleft' }).addTo(map);
+
+  // Zoom level + cursor position readout
+  const Info = L.Control.extend({
+    onAdd() { this._d = L.DomUtil.create('div', 'hud'); return this._d; }
+  });
+  const info = new Info({ position: 'bottomleft' }).addTo(map);
+  let cursor = null;
+  function render() {
+    const z = map.getZoom();
+    const extra = z > NATIVE_MAX ? ' (digital)' : '';
+    const pos = cursor ? ` &nbsp;·&nbsp; x <b>${Math.round(cursor.lng)}</b> y <b>${Math.round(-cursor.lat)}</b>` : '';
+    info._d.innerHTML = `Zoom <b>${z}</b>${extra}${pos}`;
+  }
+  map.on('zoom zoomend', render);
+  map.on('mousemove', e => { cursor = e.latlng; render(); });
+  map.on('mouseout', () => { cursor = null; render(); });
+  render();
+
+  // Keep view in the URL hash so a refresh / shared link returns to the same spot: #zoom/x/y
+  function writeHash() {
+    const c = map.getCenter();
+    history.replaceState(null, '', `#${map.getZoom()}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
+  }
+  const m = location.hash.match(/^#([\d.]+)\/(-?\d+)\/(-?\d+)/);
+  if (m) map.setView([-m[3], +m[2]], +m[1], { animate: false });
+  map.on('moveend', writeHash);
+</script>
+</body>
+</html>
