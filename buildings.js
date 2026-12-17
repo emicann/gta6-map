@@ -178,7 +178,7 @@
 
   // tap on the building itself (not only its pin)
   map.on('click', e => {
-    if (window.gtaScoopTap && window.gtaScoopTap(e.latlng)) return;
+    if (window.gtaCollectTap && window.gtaCollectTap(e.latlng)) return;
     const x = Math.floor(e.latlng.lng * UNIT), y = Math.floor(-e.latlng.lat * UNIT);
     let hit = B.find(b => inside(b, x, y));
     if (!hit) {                                      // forgiving: nearest pin within ~24 screen px
@@ -364,7 +364,7 @@
 
   // backup
   $('bexport').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'gta6-map', kind: 'visited-buildings', version: 2, saved: new Date().toISOString(), visited: [...visited], scoop: window.gtaScoop ? window.gtaScoop.get() : [], custom: B.filter(b => b.custom).map(({ mask, custom, sector, ...b }) => b) })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'gta6-map', kind: 'visited-buildings', version: 2, saved: new Date().toISOString(), visited: [...visited], ...(window.gtaCollect ? window.gtaCollect.get() : {}), custom: B.filter(b => b.custom).map(({ mask, custom, sector, ...b }) => b) })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `gta6-odwiedzone-${new Date().toLocaleDateString('sv')}.json`;
     document.body.appendChild(a); a.click(); a.remove();
@@ -382,9 +382,9 @@
       saveCustom();
       const ids = (data.visited || []).filter(id => byId.has(id));
       const before = visited.size; ids.forEach(id => visited.add(id));
-      const sc = window.gtaScoop ? window.gtaScoop.merge(data.scoop) : 0;
+      const sc = window.gtaCollect ? window.gtaCollect.merge(data) : 0;
       save(); refreshLayers(); renderSidebar();
-      toast(`Wczytano: ${visited.size - before} budynków, ${sc} kontenerów`);
+      toast(`Wczytano: ${visited.size - before} budynków, ${sc} znajdziek`);
     } catch (err) { toast('To nie jest plik z kopią'); }
   };
   $('bclear').onclick = () => {

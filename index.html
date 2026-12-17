@@ -109,14 +109,15 @@
 .leaflet-tile{outline:1px solid transparent}
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
 .sec-head b { font-variant-numeric: tabular-nums; }
-.scoop-pin { background: #facc15; border: 2px solid #1f2937; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #fff; font: 700 11px/12px system-ui; text-align: center; box-sizing: border-box; }
-.scoop-pin::after { content: ''; position: absolute; inset: -12px; }  /* bigger invisible tap area */
-.scoop-pin { font-size: 13px; line-height: 16px; }
-.scoop-pin.small { border-width: 1.5px; border-radius: 3px; font-size: 10px; line-height: 11px; }
-.scoop-pin.done { background: #16a34a; border-color: #fff; opacity: .85; }
+.c-pin { background: #facc15; border: 2px solid #1f2937; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #fff; font: 700 13px/16px system-ui; text-align: center; box-sizing: border-box; }
+.c-pin.round { background: #e879f9; border-color: #3b0764; border-radius: 50%; }
+.c-pin::after { content: ''; position: absolute; inset: -12px; }  /* bigger invisible tap area */
+.c-pin.small { border-width: 1.5px; font-size: 10px; line-height: 11px; }
+.c-pin.sq.small { border-radius: 3px; }
+.c-pin.done { background: #16a34a; border-color: #fff; opacity: .85; }
+.c-note { color: var(--muted); font-size: 12px; line-height: 1.35; }
 .sp-desc { margin: 0 0 8px; font-size: 13px; line-height: 1.4; }
 .sp-shot { display: block; width: 100%; border-radius: 6px; margin-bottom: 8px; }
-.bp-main.sp-todo { background: #facc15; }
 </style>
 </head>
 <body class="preload">
@@ -143,15 +144,7 @@
     <button class="primary" id="bnext">Najbliższy nieodwiedzony</button>
     <p class="hint">Brakuje budynku? Przytrzymaj go palcem (na komputerze: prawy przycisk myszy), a pojawi się przycisk „Dodaj”.</p>
   </div>
-  <div class="controls scoop">
-    <div class="sec-head"><span>🧰 Kontenery SCOOP</span><b id="scount">…</b></div>
-    <div class="bar"><i id="sbar" style="background:#facc15"></i></div>
-    <div class="checks">
-      <label><input type="checkbox" id="sshow" checked> Pokaż</label>
-      <label><input type="checkbox" id="shide"> Ukryj zebrane</label>
-    </div>
-    <button class="primary" id="snext" style="background:#facc15">Najbliższy niezebrany</button>
-  </div>
+  <div id="collect"></div>
   <div id="sb-status"></div>
   <div class="sec-title">Sektory</div>
   <ul id="sectors"></ul>
@@ -240,6 +233,6 @@
   });
 </script>
 <script src="buildings.js"></script>
-<script src="scoop.js"></script>
+<script src="collectibles.js"></script>
 </body>
 </html>
