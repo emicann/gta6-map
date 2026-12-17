@@ -1,8 +1,9 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="pl">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>GTA 6 Map</title>
 <link rel="stylesheet" href="leaflet/leaflet.css">
 <style>
@@ -16,6 +17,26 @@
   .title { font-size: 14px; font-weight: 700; letter-spacing: .3px; }
   .leaflet-bar a.fit { font-size: 16px; line-height: 30px; }
   .leaflet-control-attribution { font-size: 10px; }
+  /* visited buildings */
+  .visited-panel { font-size: 14px; padding: 8px 10px; min-width: 210px; }
+  .vp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .visited-panel b { font-size: 16px; }
+  .visited-panel button, .visited-panel .vbtn {
+    font: inherit; font-size: 13px; border: 0; border-radius: 6px; padding: 8px 10px; min-height: 36px;
+    background: #3a4152; color: #fff; cursor: pointer; display: inline-flex; align-items: center;
+  }
+  .visited-panel button.on { background: #22c55e; color: #08240f; font-weight: 600; }
+  .visited-panel button.danger { background: #7f1d1d; }
+  .visited-panel summary { cursor: pointer; margin-top: 6px; color: #cbd5e1; font-size: 12px; }
+  .vp-menu { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .toast {
+    position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+    background: rgba(15, 20, 30, .92); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 15px;
+    z-index: 2000; transition: opacity .2s, transform .2s; display: flex; gap: 12px; align-items: center; max-width: 90vw;
+  }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  .toast button { font: inherit; background: #ffd166; color: #222; border: 0; border-radius: 6px; padding: 6px 10px; }
+  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
 </style>
 </head>
 <body>
@@ -56,7 +77,7 @@
 
   // Title
   const Title = L.Control.extend({
-    onAdd() { const d = L.DomUtil.create('div', 'hud title'); d.textContent = 'GTA 6 Map'; return d; }
+    onAdd() { const d = L.DomUtil.create('div', 'hud title'); d.textContent = 'Mapa GTA 6'; return d; }
   });
   new Title({ position: 'topright' }).addTo(map);
 
@@ -65,7 +86,7 @@
     onAdd() {
       const bar = L.DomUtil.create('div', 'leaflet-bar');
       const a = L.DomUtil.create('a', 'fit', bar);
-      a.href = '#'; a.title = 'Show whole map'; a.innerHTML = '&#x2922;';
+      a.href = '#'; a.title = 'Pokaż całą mapę'; a.innerHTML = '&#x2922;';
       L.DomEvent.on(a, 'click', e => { L.DomEvent.stop(e); map.flyToBounds(bounds, { duration: 0.6 }); });
       return bar;
     }
@@ -80,7 +101,7 @@
   let cursor = null;
   function render() {
     const z = map.getZoom();
-    const extra = z > NATIVE_MAX ? ' (digital)' : '';
+    const extra = z > NATIVE_MAX ? ' (cyfrowy)' : '';
     const pos = cursor ? ` &nbsp;·&nbsp; x <b>${Math.round(cursor.lng)}</b> y <b>${Math.round(-cursor.lat)}</b>` : '';
     info._d.innerHTML = `Zoom <b>${z}</b>${extra}${pos}`;
   }
@@ -98,5 +119,6 @@
   if (m) map.setView([-m[3], +m[2]], +m[1], { animate: false });
   map.on('moveend', writeHash);
 </script>
+<script src="visited.js"></script>
 </body>
 </html>
