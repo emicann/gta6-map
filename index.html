@@ -84,6 +84,9 @@
   .bp-main { background: var(--orange); color: #1a0d02; font-weight: 700; font-size: 15px; }
   .bp-main.is-done { background: var(--green); color: #052e14; }
   .bp-next { background: #263142; color: var(--ink); margin-top: 8px; font-size: 14px; }
+  .bp-del { display: block; width: 100%; font: inherit; font-size: 13px; background: none; color: #fca5a5; border: 0; margin-top: 6px; padding: 8px; min-height: 36px; cursor: pointer; }
+  #map { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+  .hint { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.4; }
 
   .toast {
     position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
@@ -127,6 +130,7 @@
     </div>
     <div class="legend"><span><i style="background:#f97316"></i>do odwiedzenia</span><span><i style="background:#16a34a"></i>byłam tu</span></div>
     <button class="primary" id="bnext">Najbliższy nieodwiedzony</button>
+    <p class="hint">Brakuje budynku? Przytrzymaj go palcem (na komputerze: prawy przycisk myszy), a pojawi się przycisk „Dodaj”.</p>
   </div>
   <div id="sb-status"></div>
   <div class="sec-title">Sektory</div>
@@ -167,6 +171,7 @@
     wheelPxPerZoomLevel: 120,
     maxBounds: bounds.pad(0.25),
     maxBoundsViscosity: 0.8,
+    tapHold: true,                    // long press = add a building (iPad Safari reports as desktop, so force it)
   });
 
   L.tileLayer('tiles/in-game/{z}/{x}/{y}.webp', {

@@ -7,6 +7,7 @@
   const KEY = 'gta6-buildings-visited-v1';
   const OLD_KEY = 'gta6-visited-v1';                 // shapes from the first tap-to-mark version
   const UI_KEY = 'gta6-ui-v1';
+  const CUSTOM_KEY = 'gta6-buildings-custom-v1';   // buildings added by hand (long press)
   // 8 x 8 sector grid over the land (zoom-6 pixels), A-H left to right, 1-8 top to bottom
   const GRID = { x0: 10752, y0: 10752, w: 42240, h: 40192, n: 8 };
   const COLS = 'ABCDEFGH';
@@ -29,6 +30,14 @@
     return COLS[c] + (r + 1);
   };
   B.forEach(b => { b.sector = sectorOf(b.px, b.py); });
+  // buildings added by hand: same fields, string ids starting with "c"
+  let custom = [];
+  try { custom = JSON.parse(localStorage.getItem(CUSTOM_KEY) || '[]').filter(b => b && b.id && b.r); } catch (e) {}
+  custom.forEach(b => { b.custom = true; b.sector = sectorOf(b.px, b.py); B.push(b); byId.set(b.id, b); });
+  const saveCustom = () => {
+    try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(B.filter(b => b.custom).map(({ mask, custom, sector, ...b }) => b))); }
+    catch (e) { toast('Nie udało się zapisać'); }
+  };
 
   function maskOf(b) {
     if (b.mask) return b.mask;
@@ -88,11 +97,12 @@
     const v = visited.has(b.id);
     return { renderer, radius: pinRadius(), weight: 2, color: '#fff', fillOpacity: 1, fillColor: v ? '#16a34a' : '#f97316' };
   }
-  B.forEach(b => {
+  function makePin(b) {
     const p = L.circleMarker(ll(b.px, b.py), pinStyle(b));
     p.on('click', e => { L.DomEvent.stop(e); select(b); });
     pinOf.set(b.id, p);
-  });
+  }
+  B.forEach(makePin);
 
   function shown(b) {
     const v = visited.has(b.id);
@@ -131,10 +141,12 @@
     pickOverlay = L.imageOverlay(shapeImage(b, PICK), boxOf(b), { interactive: false }).addTo(map);
     const v = visited.has(b.id);
     const d = document.createElement('div');
-    d.innerHTML = `<div class="bp-title">Budynek #${b.id}</div>
+    d.innerHTML = `<div class="bp-title">${b.custom ? 'Budynek dodany ręcznie' : 'Budynek #' + esc(b.id)}</div>
       <div class="bp-meta">Sektor ${esc(b.sector)} · ${v ? 'odwiedzony' : 'jeszcze nie odwiedzony'}</div>
       <button class="bp-main ${v ? 'is-done' : ''}">${v ? '✓ Byłam tu (odznacz)' : 'Byłam tu'}</button>
-      <button class="bp-next">Najbliższy nieodwiedzony →</button>`;
+      <button class="bp-next">Najbliższy nieodwiedzony →</button>
+      ${b.custom ? '<button class="bp-del">Usuń z listy</button>' : ''}`;
+    if (b.custom) d.querySelector('.bp-del').onclick = () => setTimeout(() => removeCustom(b));
     // run after the click has finished bubbling: rebuilding the popup during the click
     // would detach its target, and the map would treat it as a click outside and close the popup
     d.querySelector('.bp-main').onclick = () => setTimeout(() => toggle(b));
@@ -150,7 +162,8 @@
     was ? visited.delete(b.id) : visited.add(b.id);
     save(); refreshLayers(); renderSidebar();
     if (map.hasLayer(popup)) select(b);
-    toast(was ? `Odznaczony #${b.id}` : `Byłam tu ✓ (#${b.id})`,
+    const name = b.custom ? '' : ` (#${b.id})`;
+    toast(was ? `Odznaczony${name}` : `Byłam tu ✓${name}`,
       { label: 'Cofnij', run() { was ? visited.add(b.id) : visited.delete(b.id); save(); refreshLayers(); renderSidebar(); if (picked === b) select(b); } });
   }
   function nearest(from) {
@@ -175,12 +188,148 @@
     if (hit && shown(hit)) select(hit);
   });
 
+  // ---------- adding a missing building by hand (long press / right click) ----------
+  // The shape is found like a paint bucket: the connected patch of the pressed colour
+  // in the zoom 6 tiles. The person sees it highlighted and confirms before it is added.
+  const TS = 256, WIN = 2, MAX_PX = 250000;
+  const tileData = new Map();
+  const tcv = document.createElement('canvas'); tcv.width = tcv.height = TS;
+  const tcx = tcv.getContext('2d', { willReadFrequently: true });
+  function loadTile(x, y) {
+    const k = x + ',' + y;
+    if (tileData.has(k)) return Promise.resolve();
+    return new Promise(res => {
+      const img = new Image();
+      const done = d => { tileData.set(k, d); if (tileData.size > 120) tileData.delete(tileData.keys().next().value); res(); };
+      img.onload = () => { tcx.clearRect(0, 0, TS, TS); tcx.drawImage(img, 0, 0); let d = null; try { d = tcx.getImageData(0, 0, TS, TS).data; } catch (e) {} done(d); };
+      img.onerror = () => done(null);
+      img.src = `tiles/in-game/6/${x}/${y}.webp`;
+    });
+  }
+  function px6(x, y) {
+    const d = tileData.get(Math.floor(x / TS) + ',' + Math.floor(y / TS));
+    if (!d) return null;
+    const i = ((y % TS) * TS + (x % TS)) * 4;
+    return [d[i], d[i + 1], d[i + 2]];
+  }
+  // things that are never a building: grey ground, light roads, water, parks
+  const notBuilding = c => !c || c[0] < 110 || c[1] > c[2] + 4 || (c[2] - c[0] <= 16 && Math.abs(c[0] - c[1]) <= 12);
+
+  async function findShape(x, y) {
+    const tx = Math.floor(x / TS), ty = Math.floor(y / TS), jobs = [];
+    for (let dx = -WIN; dx <= WIN; dx++) for (let dy = -WIN; dy <= WIN; dy++) jobs.push(loadTile(tx + dx, ty + dy));
+    await Promise.all(jobs);
+    // reference colour: the most common building-like colour in a 7x7 square around the press
+    const count = new Map();
+    for (let dy = -3; dy <= 3; dy++) for (let dx = -3; dx <= 3; dx++) {
+      const c = px6(x + dx, y + dy); if (notBuilding(c)) continue;
+      const k = c.join(','); count.set(k, (count.get(k) || 0) + 1);
+    }
+    if (!count.size) return null;
+    const ref = [...count.entries()].sort((a, b) => b[1] - a[1])[0][0].split(',').map(Number);
+    const near = c => c && Math.abs(c[0] - ref[0]) <= 14 && Math.abs(c[1] - ref[1]) <= 14 && Math.abs(c[2] - ref[2]) <= 14 &&
+      Math.abs((c[2] - c[0]) - (ref[2] - ref[0])) <= 12;
+    let start = null;
+    for (let r = 0; r <= 3 && !start; r++) for (let dx = -r; dx <= r && !start; dx++) for (let dy = -r; dy <= r && !start; dy++)
+      if (near(px6(x + dx, y + dy))) start = [x + dx, y + dy];
+    if (!start) return null;
+    const ox = (tx - WIN) * TS, oy = (ty - WIN) * TS, W = (2 * WIN + 1) * TS;
+    const seen = new Uint8Array(W * W), q = new Int32Array(MAX_PX + 8);
+    let head = 0, tail = 0, x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1;
+    const push = (x, y) => {
+      const lx = x - ox, ly = y - oy;
+      if (lx < 0 || ly < 0 || lx >= W || ly >= W) return;
+      const i = ly * W + lx;
+      if (seen[i]) return; seen[i] = 1;
+      if (near(px6(x, y))) { seen[i] = 2; q[tail++] = i; }
+    };
+    push(start[0], start[1]);
+    while (head < tail) {
+      if (head >= MAX_PX) return { tooBig: true };
+      const i = q[head++], lx = i % W, ly = (i - lx) / W, X = lx + ox, Y = ly + oy;
+      if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y;
+      push(X + 1, Y); push(X - 1, Y); push(X, Y + 1); push(X, Y - 1);
+    }
+    if (tail < 40) return null;
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, mask = new Uint8Array(w * h);
+    let sx = 0, sy = 0, n = 0;
+    for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++)
+      if (seen[(yy + y0 - oy) * W + (xx + x0 - ox)] === 2) { mask[yy * w + xx] = 1; sx += xx; sy += yy; n++; }
+    // pin: the shape's pixel nearest to its centre
+    const cx = sx / n, cy = sy / n; let best = 0, bd = Infinity;
+    for (let i = 0; i < mask.length; i++) if (mask[i]) { const d = (i % w - cx) ** 2 + (Math.floor(i / w) - cy) ** 2; if (d < bd) { bd = d; best = i; } }
+    const rows = [];
+    for (let yy = 0; yy < h; yy++) {
+      const runs = []; let xx = 0;
+      while (xx < w) {
+        while (xx < w && !mask[yy * w + xx]) xx++;
+        const st = xx;
+        while (xx < w && mask[yy * w + xx]) xx++;
+        if (xx > st) runs.push(st.toString(36), (xx - st).toString(36));
+      }
+      rows.push(runs.join(','));
+    }
+    return { px: x0 + best % w, py: y0 + Math.floor(best / w), x: x0, y: y0, w, h, area: n, r: rows.join(';'), mask };
+  }
+
+  let busy = false;
+  map.on('contextmenu', async e => {
+    if (busy) return;
+    const x = Math.floor(e.latlng.lng * UNIT), y = Math.floor(-e.latlng.lat * UNIT);
+    const hit = B.find(b => inside(b, x, y));
+    if (hit) { select(hit); return; }
+    if (map.getZoom() < 5) { toast('Przybliż mapę, żeby dodać budynek'); return; }
+    busy = true; toast('Szukam budynku…');
+    const shape = await findShape(x, y);
+    busy = false;
+    $('toast').classList.remove('show');
+    if (!shape) { toast('Tu nie widzę budynku'); return; }
+    if (shape.tooBig) { toast('To za duże na budynek. Przybliż i spróbuj dokładniej.'); return; }
+    previewAdd(shape);
+  });
+
+  function previewAdd(shape) {
+    map.closePopup();
+    if (pickOverlay) map.removeLayer(pickOverlay);
+    pickOverlay = L.imageOverlay(shapeImage(shape, PICK), boxOf(shape), { interactive: false }).addTo(map);
+    const d = document.createElement('div');
+    d.innerHTML = `<div class="bp-title">Dodać ten budynek?</div>
+      <div class="bp-meta">Sektor ${esc(sectorOf(shape.px, shape.py))} · podświetlony na żółto</div>
+      <button class="bp-main">Dodaj</button>
+      <button class="bp-next bp-add-done">Dodaj i odhacz (byłam tu)</button>`;
+    const add = markDone => setTimeout(() => {
+      const b = Object.assign({ id: 'c' + Date.now().toString(36), custom: true, sector: sectorOf(shape.px, shape.py) }, shape);
+      B.push(b); byId.set(b.id, b); makePin(b);
+      if (markDone) { visited.add(b.id); save(); }
+      saveCustom(); refreshLayers(); renderSidebar(); select(b);
+      toast(markDone ? 'Dodany i odhaczony ✓' : 'Dodany do listy', { label: 'Cofnij', run() { removeCustom(b, true); } });
+    });
+    d.querySelector('.bp-main').onclick = () => add(false);
+    d.querySelector('.bp-add-done').onclick = () => add(true);
+    popup.setLatLng(ll(shape.px, shape.py)).setContent(d).openOn(map);
+  }
+
+  function removeCustom(b, silent) {
+    const i = B.indexOf(b); if (i < 0) return;
+    const wasVisited = visited.has(b.id);
+    B.splice(i, 1); byId.delete(b.id); visited.delete(b.id); pinOf.delete(b.id); shapeOf.delete(b.id);
+    save(); saveCustom(); map.closePopup(); refreshLayers(); renderSidebar();
+    if (!silent) toast('Usunięty z listy', { label: 'Cofnij', run() {
+      B.push(b); byId.set(b.id, b); makePin(b); if (wasVisited) visited.add(b.id);
+      save(); saveCustom(); refreshLayers(); renderSidebar(); select(b);
+    } });
+  }
+
   // ---------- sidebar ----------
-  const sectors = {};
-  B.forEach(b => { (sectors[b.sector] = sectors[b.sector] || []).push(b); });
-  const sectorNames = Object.keys(sectors).sort((a, b) => a[0] === b[0] ? +a.slice(1) - +b.slice(1) : a < b ? -1 : 1);
+  let sectors = {}, sectorNames = [];
+  function groupSectors() {
+    sectors = {};
+    B.forEach(b => { (sectors[b.sector] = sectors[b.sector] || []).push(b); });
+    sectorNames = Object.keys(sectors).sort((a, b) => a[0] === b[0] ? +a.slice(1) - +b.slice(1) : a < b ? -1 : 1);
+  }
 
   function renderSidebar() {
+    groupSectors();
     const n = visited.size, total = B.length, pct = total ? n / total * 100 : 0;
     $('bcount').textContent = `${n} / ${total}`;
     $('bpct').textContent = `${pct.toFixed(1).replace('.', ',')}%`;
@@ -214,7 +363,7 @@
 
   // backup
   $('bexport').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'gta6-map', kind: 'visited-buildings', version: 1, saved: new Date().toISOString(), visited: [...visited] })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'gta6-map', kind: 'visited-buildings', version: 2, saved: new Date().toISOString(), visited: [...visited], custom: B.filter(b => b.custom).map(({ mask, custom, sector, ...b }) => b) })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `gta6-odwiedzone-${new Date().toLocaleDateString('sv')}.json`;
     document.body.appendChild(a); a.click(); a.remove();
@@ -225,6 +374,11 @@
     if (!f) return;
     try {
       const data = JSON.parse(await f.text());
+      (data.custom || []).forEach(b => {
+        if (!b || !b.id || !b.r || byId.has(b.id)) return;
+        b.custom = true; b.sector = sectorOf(b.px, b.py); B.push(b); byId.set(b.id, b); makePin(b);
+      });
+      saveCustom();
       const ids = (data.visited || []).filter(id => byId.has(id));
       const before = visited.size; ids.forEach(id => visited.add(id));
       save(); refreshLayers(); renderSidebar();
