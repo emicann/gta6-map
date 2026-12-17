@@ -20,7 +20,7 @@
   window.gtaScoop = { get: () => [...found], merge(ids) { const n = found.size; (ids || []).forEach(id => S.some(s => s.id === id) && found.add(id)); save(); refresh(); return found.size - n; } };
 
   const layer = L.layerGroup();
-  const icon = done => { const z = map.getZoom(), n = z < 2 ? 8 : z < 4 ? 12 : 16; return L.divIcon({ className: 'scoop-pin' + (done ? ' done' : '') + (n < 16 ? ' small' : ''), html: done && n === 16 ? '✓' : '', iconSize: [n, n] }); };
+  const icon = done => { const z = map.getZoom(), n = z < 2 ? 10 : z < 4 ? 14 : 20; return L.divIcon({ className: 'scoop-pin' + (done ? ' done' : '') + (n < 20 ? ' small' : ''), html: done && n >= 14 ? '✓' : '', iconSize: [n, n] }); };
   const markerOf = new Map();
   S.forEach(s => {
     const m = L.marker(ll(s.x, s.y), { icon: icon(false), keyboard: false, title: s.name, bubblingMouseEvents: false });
@@ -71,6 +71,21 @@
     if (best) { if (!ui.show) { ui.show = true; saveUi(); refresh(); } select(best, true); }
     else toast('Wszystkie zebrane! 🎉');
   }
+
+  // A tap that misses the small square still opens the nearest container within ~30 screen px.
+  // buildings.js asks this first, so a container near the finger wins over a building.
+  window.gtaScoopTap = latlng => {
+    if (!ui.show) return false;
+    const p = map.latLngToContainerPoint(latlng);
+    let best, bd = 30 * 30;
+    S.forEach(s => {
+      if (ui.hideFound && found.has(s.id)) return;
+      const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+      if (d < bd) { bd = d; best = s; }
+    });
+    if (best) select(best);
+    return !!best;
+  };
 
   $('sshow').onchange = e => { ui.show = e.target.checked; saveUi(); refresh(); };
   $('shide').onchange = e => { ui.hideFound = e.target.checked; saveUi(); refresh(); };

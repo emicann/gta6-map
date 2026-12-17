@@ -178,6 +178,7 @@
 
   // tap on the building itself (not only its pin)
   map.on('click', e => {
+    if (window.gtaScoopTap && window.gtaScoopTap(e.latlng)) return;
     const x = Math.floor(e.latlng.lng * UNIT), y = Math.floor(-e.latlng.lat * UNIT);
     let hit = B.find(b => inside(b, x, y));
     if (!hit) {                                      // forgiving: nearest pin within ~24 screen px

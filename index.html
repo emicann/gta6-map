@@ -110,7 +110,9 @@
 .sec-head { display: flex; justify-content: space-between; align-items: baseline; font-weight: 600; }
 .sec-head b { font-variant-numeric: tabular-nums; }
 .scoop-pin { background: #facc15; border: 2px solid #1f2937; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #fff; font: 700 11px/12px system-ui; text-align: center; box-sizing: border-box; }
-.scoop-pin.small { border-width: 1.5px; border-radius: 2px; }
+.scoop-pin::after { content: ''; position: absolute; inset: -12px; }  /* bigger invisible tap area */
+.scoop-pin { font-size: 13px; line-height: 16px; }
+.scoop-pin.small { border-width: 1.5px; border-radius: 3px; font-size: 10px; line-height: 11px; }
 .scoop-pin.done { background: #16a34a; border-color: #fff; opacity: .85; }
 .sp-desc { margin: 0 0 8px; font-size: 13px; line-height: 1.4; }
 .sp-shot { display: block; width: 100%; border-radius: 6px; margin-bottom: 8px; }
