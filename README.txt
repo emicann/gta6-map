@@ -11,5 +11,5 @@ Map tiles: gtadb.org and contributors, CC BY 4.0 (via GTABase).
 
 SCOOP containers and style magazines (scoop.json, scoop/*.webp, styles.json, styles/*.webp): map data from Open GTA 6 Map (fbritoferreira),
 CC BY 4.0, https://github.com/fbritoferreira/gta6 - https://creativecommons.org/licenses/by/4.0/
-Changes: only the SCOOP containers and the Lucia/Jason style magazines were taken, with the Polish texts from its l10n-pl.json,
+Changes: only the SCOOP containers and the style magazines (Lucia, Jason, tattoo) were taken, with the Polish texts from its l10n-pl.json,
 reformatted into scoop.json.
