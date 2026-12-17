@@ -363,7 +363,7 @@
 
   // backup
   $('bexport').onclick = () => {
-    const blob = new Blob([JSON.stringify({ app: 'gta6-map', kind: 'visited-buildings', version: 2, saved: new Date().toISOString(), visited: [...visited], custom: B.filter(b => b.custom).map(({ mask, custom, sector, ...b }) => b) })], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ app: 'gta6-map', kind: 'visited-buildings', version: 2, saved: new Date().toISOString(), visited: [...visited], scoop: window.gtaScoop ? window.gtaScoop.get() : [], custom: B.filter(b => b.custom).map(({ mask, custom, sector, ...b }) => b) })], { type: 'application/json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob); a.download = `gta6-odwiedzone-${new Date().toLocaleDateString('sv')}.json`;
     document.body.appendChild(a); a.click(); a.remove();
@@ -381,8 +381,9 @@
       saveCustom();
       const ids = (data.visited || []).filter(id => byId.has(id));
       const before = visited.size; ids.forEach(id => visited.add(id));
+      const sc = window.gtaScoop ? window.gtaScoop.merge(data.scoop) : 0;
       save(); refreshLayers(); renderSidebar();
-      toast(`Wczytano: ${visited.size - before} nowych`);
+      toast(`Wczytano: ${visited.size - before} budynków, ${sc} kontenerów`);
     } catch (err) { toast('To nie jest plik z kopią'); }
   };
   $('bclear').onclick = () => {
@@ -404,6 +405,7 @@
     tt = setTimeout(() => t.classList.remove('show'), action ? 4000 : 2000);
   }
 
+  window.gtaToast = toast;
   if (ui.grid) gridLayer.addTo(map);
   refreshLayers(); renderSidebar();
   $('sb-status').textContent = '';
