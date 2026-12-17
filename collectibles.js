@@ -1,4 +1,4 @@
-// Collectibles layers (SCOOP containers, style magazines).
+// Collectibles layers (SCOOP containers, style magazines) and approximate areas (easter eggs, encounters).
 // Markers from Open GTA 6 Map (fbritoferreira), CC BY 4.0, https://github.com/fbritoferreira/gta6
 // (only these categories; Polish texts from its l10n-pl.json).
 // Coordinates are map units (zoom 0 pixels), the same grid as the tiles here.
@@ -10,7 +10,16 @@
     { key: 'styles', file: 'styles.json', title: '💇 Magazyny ze stylami', colour: '#e879f9', shape: 'round', gameTotal: 45,
       store: 'gta6-styles-found-v1', uiStore: 'gta6-styles-ui-v1', done: 'Zeskanowany', notDone: 'jeszcze nie zeskanowany', doneMeta: 'zeskanowany',
       nextLabel: 'Najbliższy niezeskanowany', allDone: 'Wszystkie magazyny zeskanowane! 🎉' },
+    // area: the file holds only a blurred centre; the real spot is somewhere inside the circle
+    { key: 'eggs', file: 'eggs.json', title: '🥚 Easter eggi', colour: '#38bdf8', area: true,
+      store: 'gta6-eggs-found-v1', uiStore: 'gta6-eggs-ui-v1', done: 'Znalezione', notDone: 'jeszcze nie znalezione', doneMeta: 'znalezione',
+      nextLabel: 'Najbliższy nieznaleziony', allDone: 'Wszystkie easter eggi znalezione! 🎉' },
+    { key: 'events', file: 'events.json', title: '🧍 Dziwni ludzie i spotkania', colour: '#fb7185', area: true,
+      store: 'gta6-events-found-v1', uiStore: 'gta6-events-ui-v1', done: 'Spotkane', notDone: 'jeszcze nie spotkane', doneMeta: 'spotkane',
+      nextLabel: 'Najbliższe niespotkane', allDone: 'Wszystkie spotkania zaliczone! 🎉' },
   ];
+  map.createPane('areas').style.zIndex = 350;          // under the building pins and markers
+  const areaRenderer = L.canvas({ pane: 'areas', padding: 0.5 });
   const $ = id => document.getElementById(id);
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const toast = (m, a) => window.gtaToast && window.gtaToast(m, a);
@@ -20,7 +29,10 @@
 
   // ---------- one category ----------
   function setup(cat, data) {
-    const S = data.items.map(a => ({ id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], cat }));
+    cat.radius = data.radius || 5;
+    const S = data.items.map(a => cat.area
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], cat }
+      : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
     cat.found = new Set(load(cat.store, []).filter(id => ids.has(id)));
@@ -49,9 +61,14 @@
         html: done && n >= 14 ? '✓' : '', iconSize: [n, n] });
     };
     const markerOf = new Map();
+    const areaStyle = done => done
+      ? { color: '#16a34a', weight: 1.5, dashArray: '4 4', fillColor: '#16a34a', fillOpacity: 0.08 }
+      : { color: cat.colour, weight: 1.5, dashArray: null, fillColor: cat.colour, fillOpacity: 0.14 };
     S.forEach(s => {
-      const m = L.marker(ll(s.x, s.y), { icon: icon(false), keyboard: false, title: s.name, bubblingMouseEvents: false });
-      m.on('click', () => select(s));
+      const m = cat.area
+        ? L.circle(ll(s.x, s.y), Object.assign({ radius: cat.radius, renderer: areaRenderer, interactive: false }, areaStyle(false)))
+        : L.marker(ll(s.x, s.y), { icon: icon(false), keyboard: false, title: s.name, bubblingMouseEvents: false });
+      if (!cat.area) m.on('click', () => select(s));
       markerOf.set(s.id, m);
     });
     cat.refresh = () => {
@@ -59,7 +76,7 @@
       if (cat.ui.show) S.forEach(s => {
         const done = cat.found.has(s.id);
         if (done && cat.ui.hideFound) return;
-        const m = markerOf.get(s.id); m.setIcon(icon(done)); layer.addLayer(m);
+        const m = markerOf.get(s.id); cat.area ? m.setStyle(areaStyle(done)) : m.setIcon(icon(done)); layer.addLayer(m);
       });
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
       q('.c-count').textContent = `${cat.found.size} / ${S.length}`;
@@ -74,9 +91,10 @@
 
   // ---------- popup, shared by all categories ----------
   const popup = L.popup({ className: 'bpopup', maxWidth: 280, autoPanPadding: [40, 40] });
-  function select(s, fly) {
+  function select(s, fly, others) {
     const cat = s.cat, done = cat.found.has(s.id);
     const d = document.createElement('div');
+    if (cat.area) return selectArea(s, fly, others || [], d, done);
     d.innerHTML = `<div class="bp-title">${esc(s.name)}</div>
       <div class="bp-meta">${s.who ? esc(s.who) + ' · ' : ''}${done ? cat.doneMeta : cat.notDone}</div>
       ${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}
@@ -88,6 +106,25 @@
     const img = d.querySelector('img'); if (img) img.onload = () => popup.update();
     popup.setLatLng(ll(s.x, s.y)).setContent(d);
     if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 5), { duration: .6 });
+    popup.openOn(map);
+  }
+  function selectArea(s, fly, others, d, done) {
+    const cat = s.cat;
+    d.innerHTML = `<div class="bp-title">${esc(s.name)}</div>
+      <div class="bp-meta">${cat.title.split(' ')[0]} gdzieś w tym kółku · ${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
+      ${s.desc ? `<button class="sp-hint">Pokaż podpowiedź</button><p class="sp-desc" hidden>${esc(s.desc)}</p>` : ''}
+      <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
+      <button class="bp-next">${cat.nextLabel} →</button>
+      ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${o.cat.title.split(' ')[0]} ${esc(o.name)}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
+    const h = d.querySelector('.sp-hint');
+    if (h) h.onclick = () => setTimeout(() => { h.remove(); d.querySelector('.sp-desc').hidden = false; popup.update(); });
+    d.querySelectorAll('.sp-other').forEach(b => b.onclick = () => setTimeout(() => {
+      const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
+    }));
+    d.querySelector('.bp-main').onclick = () => setTimeout(() => toggle(s));
+    d.querySelector('.bp-next').onclick = () => setTimeout(() => nearest(cat, s));
+    popup.setLatLng(ll(s.x, s.y)).setContent(d);
+    if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 4), { duration: .6 });
     popup.openOn(map);
   }
   function toggle(s) {
@@ -111,15 +148,30 @@
     const p = map.latLngToContainerPoint(latlng);
     let best, bd = 30 * 30;
     CATS.forEach(cat => {
-      if (!cat.items || !cat.ui.show) return;
+      if (!cat.items || !cat.ui.show || cat.area) return;
       cat.items.forEach(s => {
         if (cat.ui.hideFound && cat.found.has(s.id)) return;
         const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
         if (d < bd) { bd = d; best = s; }
       });
     });
-    if (best) select(best);
-    return !!best;
+    if (best) { select(best); return true; }
+    // no marker near: areas under the finger, closest centre first
+    const x = latlng.lng, y = -latlng.lat, hits = [];
+    CATS.forEach(cat => {
+      if (!cat.items || !cat.area || !cat.ui.show) return;
+      cat.items.forEach(s => {
+        if (cat.ui.hideFound && cat.found.has(s.id)) return;
+        const d = (s.x - x) ** 2 + (s.y - y) ** 2;
+        if (d <= cat.radius ** 2) hits.push([d, s]);
+      });
+    });
+    if (!hits.length) return false;
+    hits.sort((a, b) => a[0] - b[0]);
+    // a building pin right under the finger still wins over a big faint area
+    if (window.gtaBuildingAt && window.gtaBuildingAt(latlng)) return false;
+    select(hits[0][1], false, hits.slice(1).map(h => h[1]));
+    return true;
   };
   // backup file support (buildings.js writes and reads the file)
   window.gtaCollect = {

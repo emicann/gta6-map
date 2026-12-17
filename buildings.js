@@ -177,6 +177,12 @@
   }
 
   // tap on the building itself (not only its pin)
+  // collectibles.js asks this so a building under the finger wins over a faint area circle
+  window.gtaBuildingAt = latlng => {
+    const x = Math.floor(latlng.lng * UNIT), y = Math.floor(-latlng.lat * UNIT);
+    const tol = 16 * UNIT / 2 ** map.getZoom();
+    return B.some(b => shown(b) && (inside(b, x, y) || (b.px - x) ** 2 + (b.py - y) ** 2 < tol * tol));
+  };
   map.on('click', e => {
     if (window.gtaCollectTap && window.gtaCollectTap(e.latlng)) return;
     const x = Math.floor(e.latlng.lng * UNIT), y = Math.floor(-e.latlng.lat * UNIT);

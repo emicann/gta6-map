@@ -15,3 +15,7 @@ Changes: only the SCOOP containers and the style magazines (Lucia, Jason, tattoo
 reformatted into scoop.json and styles.json. In styles.json: two duplicate entries were
 dropped (magazine-062, magazine-143), four magazines filed as ordinary magazines were added
 (magazine-036, -047, -060, -083), and some style names were filled in from public guides.
+
+Easter eggs and random events (eggs.json, events.json): from the same Open GTA 6 Map data, CC BY 4.0.
+Changes: positions are deliberately blurred into circles (the centre is moved up to 0.7 x radius
+from the real spot) and a district name was added; Polish texts from its l10n-pl.json.
