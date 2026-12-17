@@ -4,50 +4,159 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>GTA 6 Map</title>
+<title>Mapa GTA 6</title>
 <link rel="stylesheet" href="leaflet/leaflet.css">
 <style>
-  html, body { margin: 0; height: 100%; background: #2F90B0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
-  #map { position: absolute; inset: 0; background: #2F90B0; }
+  :root { --sb: 300px; --ink: #e8edf5; --muted: #9aa6b8; --panel: #121821; --line: #263142; --orange: #f97316; --green: #22c55e; --gold: #ffd166; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #2F90B0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; color: var(--ink); }
+  #map { position: absolute; inset: 0 0 0 0; background: #2F90B0; transition: left .25s; }
+  body.sb-open #map { left: var(--sb); }
+
+  /* sidebar */
+  #sidebar {
+    position: absolute; top: 0; bottom: 0; left: 0; width: var(--sb); z-index: 1000; background: var(--panel);
+    border-right: 1px solid var(--line); display: flex; flex-direction: column; transform: translateX(-100%); transition: transform .25s;
+  }
+  #sidebar.open { transform: none; }
+  .sb-head { padding: 16px 16px 12px; border-bottom: 1px solid var(--line); }
+  .sb-head h1 { margin: 0 0 2px; font-size: 20px; letter-spacing: .2px; }
+  .sb-head p { margin: 0; color: var(--muted); font-size: 13px; }
+  .progress { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .progress .nums { display: flex; justify-content: space-between; align-items: baseline; }
+  .progress .nums b { font-size: 24px; font-variant-numeric: tabular-nums; }
+  .progress .nums span { color: var(--gold); font-weight: 700; font-variant-numeric: tabular-nums; }
+  .bar { height: 10px; background: #263142; border-radius: 5px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--green); transition: width .3s; }
+  .controls { padding: 12px 16px; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); background: #1c2430; border-radius: 8px; padding: 3px; }
+  .seg button { font: inherit; font-size: 13px; color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 9px 4px; min-height: 40px; cursor: pointer; }
+  .seg button.on { background: #334155; font-weight: 600; }
+  .checks { display: flex; gap: 16px; font-size: 14px; }
+  .checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; min-height: 32px; }
+  .checks input { width: 18px; height: 18px; accent-color: var(--green); }
+  .primary { font: inherit; font-weight: 600; background: var(--orange); color: #1a0d02; border: 0; border-radius: 8px; padding: 11px; min-height: 44px; cursor: pointer; }
+  .legend { display: flex; gap: 14px; font-size: 13px; color: var(--muted); }
+  .legend i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #fff; margin-right: 5px; vertical-align: -1px; }
+  .sec-title { padding: 12px 16px 6px; font-size: 13px; color: var(--muted); }
+  #sectors { list-style: none; margin: 0; padding: 0 8px 12px; overflow-y: auto; flex: 1; -webkit-overflow-scrolling: touch; }
+  #sectors button {
+    width: 100%; display: grid; grid-template-columns: 38px 1fr 64px; gap: 10px; align-items: center; font: inherit; font-size: 14px;
+    color: var(--ink); background: none; border: 0; border-radius: 6px; padding: 9px 8px; min-height: 40px; cursor: pointer; text-align: left;
+  }
+  #sectors button:hover, #sectors button:focus-visible { background: #1c2430; }
+  .s-name { font-weight: 700; }
+  .s-bar { height: 6px; background: #263142; border-radius: 3px; overflow: hidden; }
+  .s-bar i { display: block; height: 100%; background: var(--green); }
+  .s-num { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
+  #sectors button.complete .s-name { color: var(--green); }
+  details.more { padding: 10px 16px 16px; border-top: 1px solid var(--line); font-size: 14px; }
+  details.more summary { cursor: pointer; color: var(--muted); min-height: 28px; }
+  .more-btns { display: grid; gap: 8px; margin-top: 8px; }
+  .more-btns button, .more-btns label { font: inherit; font-size: 14px; background: #263142; color: var(--ink); border: 0; border-radius: 7px; padding: 10px; min-height: 40px; cursor: pointer; text-align: center; }
+  .more-btns .danger { background: #5b1a1a; }
+  .more small { display: block; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+  #sb-status { padding: 0 16px; color: var(--muted); font-size: 13px; }
+
+  #sbtoggle {
+    position: absolute; top: 12px; left: 12px; z-index: 1001; width: 44px; height: 44px; border-radius: 8px; border: 0;
+    background: var(--panel); color: var(--ink); font-size: 22px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: left .25s;
+  }
+  body.sb-open #sbtoggle { left: calc(var(--sb) + 12px); }
+  .leaflet-top.leaflet-left { top: 62px; }
+
   .hud {
     background: rgba(15, 20, 30, .82); color: #fff; padding: 6px 10px; border-radius: 6px;
     font-size: 12px; line-height: 1.4; box-shadow: 0 1px 4px rgba(0,0,0,.35); font-variant-numeric: tabular-nums;
   }
-  .hud b { color: #ffd166; font-weight: 600; }
-  .title { font-size: 14px; font-weight: 700; letter-spacing: .3px; }
+  .hud b { color: var(--gold); font-weight: 600; }
   .leaflet-bar a.fit { font-size: 16px; line-height: 30px; }
   .leaflet-control-attribution { font-size: 10px; }
-  /* visited buildings */
-  .visited-panel { font-size: 14px; padding: 8px 10px; min-width: 210px; }
-  .vp-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-  .visited-panel b { font-size: 16px; }
-  .visited-panel button, .visited-panel .vbtn {
-    font: inherit; font-size: 13px; border: 0; border-radius: 6px; padding: 8px 10px; min-height: 36px;
-    background: #3a4152; color: #fff; cursor: pointer; display: inline-flex; align-items: center;
-  }
-  .visited-panel button.on { background: #22c55e; color: #08240f; font-weight: 600; }
-  .visited-panel button.danger { background: #7f1d1d; }
-  .visited-panel summary { cursor: pointer; margin-top: 6px; color: #cbd5e1; font-size: 12px; }
-  .vp-menu { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+  .sector-label { color: rgba(15, 23, 42, .55); font: 700 13px system-ui, sans-serif; text-align: center; pointer-events: none; }
+
+  .bpopup .leaflet-popup-content-wrapper { background: var(--panel); color: var(--ink); border-radius: 10px; }
+  .bpopup .leaflet-popup-tip { background: var(--panel); }
+  .bpopup .leaflet-popup-content { margin: 14px 14px 12px; min-width: 210px; }
+  .bpopup a.leaflet-popup-close-button { color: var(--muted); font-size: 22px; width: 32px; height: 32px; }
+  .bp-title { font-weight: 700; font-size: 16px; }
+  .bp-meta { color: var(--muted); font-size: 13px; margin: 2px 0 10px; }
+  .bp-main, .bp-next { display: block; width: 100%; font: inherit; border: 0; border-radius: 8px; padding: 11px; min-height: 44px; cursor: pointer; }
+  .bp-main { background: var(--orange); color: #1a0d02; font-weight: 700; font-size: 15px; }
+  .bp-main.is-done { background: var(--green); color: #052e14; }
+  .bp-next { background: #263142; color: var(--ink); margin-top: 8px; font-size: 14px; }
+
   .toast {
     position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
-    background: rgba(15, 20, 30, .92); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 15px;
+    background: rgba(15, 20, 30, .94); color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 15px;
     z-index: 2000; transition: opacity .2s, transform .2s; display: flex; gap: 12px; align-items: center; max-width: 90vw;
   }
   .toast.show { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
-  .toast button { font: inherit; background: #ffd166; color: #222; border: 0; border-radius: 6px; padding: 6px 10px; }
-  @media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+  .toast button { font: inherit; background: var(--gold); color: #222; border: 0; border-radius: 6px; padding: 6px 10px; min-height: 34px; }
+  button:focus-visible, label:focus-within { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  @media (max-width: 700px) {
+    :root { --sb: min(88vw, 340px); }
+    body.sb-open #map { left: 0; }
+    body.sb-open #sbtoggle { left: calc(var(--sb) + 8px); }
+    #sidebar { box-shadow: 4px 0 20px rgba(0,0,0,.4); }
+  }
+  /* no slide animations while the page loads (the map would be laid out mid-animation) */
+  .preload, .preload * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { #map, #sidebar, #sbtoggle, .toast, .bar i { transition: none; } }
 </style>
 </head>
-<body>
+<body class="preload">
+<aside id="sidebar" aria-label="Panel budynków">
+  <div class="sb-head">
+    <h1>Mapa GTA 6</h1>
+    <p>Ciemnoniebieskie budynki: odhaczaj te, w których już byłaś.</p>
+  </div>
+  <div class="progress">
+    <div class="nums"><b id="bcount">0 / 0</b><span id="bpct">0%</span></div>
+    <div class="bar"><i id="bbar"></i></div>
+  </div>
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Pokaż">
+      <button data-f="all" class="on">Wszystkie</button>
+      <button data-f="todo">Do odwiedzenia</button>
+      <button data-f="done">Odwiedzone</button>
+    </div>
+    <div class="checks">
+      <label><input type="checkbox" id="tpins" checked> Pinezki</label>
+      <label><input type="checkbox" id="tgrid" checked> Siatka sektorów</label>
+    </div>
+    <div class="legend"><span><i style="background:#f97316"></i>do odwiedzenia</span><span><i style="background:#16a34a"></i>byłam tu</span></div>
+    <button class="primary" id="bnext">Najbliższy nieodwiedzony</button>
+  </div>
+  <div id="sb-status"></div>
+  <div class="sec-title">Sektory</div>
+  <ul id="sectors"></ul>
+  <details class="more">
+    <summary>Kopia zapasowa</summary>
+    <div class="more-btns">
+      <button id="bexport">Zapisz kopię (plik)</button>
+      <label>Wczytaj kopię<input type="file" id="bimport" accept=".json,application/json" hidden></label>
+      <button id="bclear" class="danger">Wyczyść wszystko</button>
+    </div>
+    <small>Postęp zapisuje się w tej przeglądarce. Zrób kopię, żeby przenieść go na inne urządzenie.</small>
+  </details>
+</aside>
+<button id="sbtoggle" aria-controls="sidebar" aria-expanded="true" title="Panel">☰</button>
 <div id="map"></div>
+<div id="toast" class="toast" role="status"></div>
 <script src="leaflet/leaflet.js"></script>
 <script>
-  // Tiles: tiles/in-game/{z}/{x}/{y}.webp, native zoom 0-6, 256px, flat (non-geographic) grid.
+  // Tiles: tiles/in-game/{z}/{x}/{y}.webp, 256px, flat (non-geographic) grid.
   // In CRS.Simple one map unit = one pixel at zoom 0. The land area at zoom 6 spans
   // tile cols 42-206 and rows 42-198, i.e. units 168-828 (x) and 168-796 (y).
   const NATIVE_MAX = 6;
   const bounds = L.latLngBounds([-796, 168], [-168, 828]);
+
+  // sidebar open state must be known before the map measures itself
+  try { const u = JSON.parse(localStorage.getItem('gta6-ui-v1') || '{}'); if (u.open ?? innerWidth > 700) document.body.classList.add('sb-open'); }
+  catch (e) { if (innerWidth > 700) document.body.classList.add('sb-open'); }
+  new MutationObserver(() => document.body.classList.toggle('sb-open', document.getElementById('sidebar').classList.contains('open')))
+    .observe(document.getElementById('sidebar'), { attributes: true, attributeFilter: ['class'] });
 
   const map = L.map('map', {
     crs: L.CRS.Simple,
@@ -58,7 +167,6 @@
     wheelPxPerZoomLevel: 120,
     maxBounds: bounds.pad(0.25),
     maxBoundsViscosity: 0.8,
-    attributionControl: true,
   });
 
   L.tileLayer('tiles/in-game/{z}/{x}/{y}.webp', {
@@ -74,12 +182,10 @@
     .on('tileerror', e => { e.tile.style.visibility = 'hidden'; });
 
   map.fitBounds(bounds);
-
-  // Title
-  const Title = L.Control.extend({
-    onAdd() { const d = L.DomUtil.create('div', 'hud title'); d.textContent = 'Mapa GTA 6'; return d; }
-  });
-  new Title({ position: 'topright' }).addTo(map);
+  addEventListener('load', () => setTimeout(() => document.body.classList.remove('preload'), 300));
+  // the sidebar opening/closing changes the map's width: let Leaflet re-measure
+  const mapResize = new ResizeObserver(() => map.invalidateSize({ pan: false }));
+  mapResize.observe(document.getElementById('map'));
 
   // "Fit whole map" button under the zoom buttons
   const Fit = L.Control.extend({
@@ -93,32 +199,20 @@
   });
   new Fit({ position: 'topleft' }).addTo(map);
 
-  // Zoom level + cursor position readout
-  const Info = L.Control.extend({
-    onAdd() { this._d = L.DomUtil.create('div', 'hud'); return this._d; }
-  });
-  const info = new Info({ position: 'bottomleft' }).addTo(map);
-  let cursor = null;
-  function render() {
-    const z = map.getZoom();
-    const extra = z > NATIVE_MAX ? ' (cyfrowy)' : '';
-    const pos = cursor ? ` &nbsp;·&nbsp; x <b>${Math.round(cursor.lng)}</b> y <b>${Math.round(-cursor.lat)}</b>` : '';
-    info._d.innerHTML = `Zoom <b>${z}</b>${extra}${pos}`;
-  }
-  map.on('zoom zoomend', render);
-  map.on('mousemove', e => { cursor = e.latlng; render(); });
-  map.on('mouseout', () => { cursor = null; render(); });
-  render();
+  // Zoom level readout
+  const Info = L.Control.extend({ onAdd() { this._d = L.DomUtil.create('div', 'hud'); return this._d; } });
+  const info = new Info({ position: 'bottomright' }).addTo(map);
+  const render = () => { info._d.innerHTML = `Zoom <b>${map.getZoom()}</b>`; };
+  map.on('zoomend', render); render();
 
-  // Keep view in the URL hash so a refresh / shared link returns to the same spot: #zoom/x/y
-  function writeHash() {
-    const c = map.getCenter();
-    history.replaceState(null, '', `#${map.getZoom()}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
-  }
+  // Keep view in the URL hash so a refresh returns to the same spot: #zoom/x/y
   const m = location.hash.match(/^#([\d.]+)\/(-?\d+)\/(-?\d+)/);
   if (m) map.setView([-m[3], +m[2]], +m[1], { animate: false });
-  map.on('moveend', writeHash);
+  map.on('moveend', () => {
+    const c = map.getCenter();
+    history.replaceState(null, '', `#${map.getZoom()}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
+  });
 </script>
-<script src="visited.js"></script>
+<script src="buildings.js"></script>
 </body>
 </html>
