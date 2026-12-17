@@ -11,10 +11,10 @@
       store: 'gta6-styles-found-v1', uiStore: 'gta6-styles-ui-v1', done: 'Zeskanowany', notDone: 'jeszcze nie zeskanowany', doneMeta: 'zeskanowany',
       nextLabel: 'Najbliższy niezeskanowany', allDone: 'Wszystkie magazyny zeskanowane! 🎉' },
     // area: the file holds only a blurred centre; the real spot is somewhere inside the circle
-    { key: 'eggs', file: 'eggs.json', title: '🥚 Easter eggi', colour: '#38bdf8', area: true,
+    { key: 'eggs', file: 'eggs.json', title: '🥚 Easter eggi', label: '🥚 Easter egg', colour: '#38bdf8', area: true,
       store: 'gta6-eggs-found-v1', uiStore: 'gta6-eggs-ui-v1', done: 'Znalezione', notDone: 'jeszcze nie znalezione', doneMeta: 'znalezione',
       nextLabel: 'Najbliższy nieznaleziony', allDone: 'Wszystkie easter eggi znalezione! 🎉' },
-    { key: 'events', file: 'events.json', title: '🧍 Dziwni ludzie i spotkania', colour: '#fb7185', area: true,
+    { key: 'events', file: 'events.json', title: '🧍 Dziwni ludzie i spotkania', label: '🧍 Spotkanie', colour: '#fb7185', area: true,
       store: 'gta6-events-found-v1', uiStore: 'gta6-events-ui-v1', done: 'Spotkane', notDone: 'jeszcze nie spotkane', doneMeta: 'spotkane',
       nextLabel: 'Najbliższe niespotkane', allDone: 'Wszystkie spotkania zaliczone! 🎉' },
   ];
@@ -31,7 +31,7 @@
   function setup(cat, data) {
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
-      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], cat }
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], cat }
       : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
@@ -108,16 +108,25 @@
     if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 5), { duration: .6 });
     popup.openOn(map);
   }
+  // Areas don't give the answer away: the name only shows once found or after the second hint.
+  const shownName = s => s.cat.found.has(s.id) ? s.name : s.cat.label;
   function selectArea(s, fly, others, d, done) {
     const cat = s.cat;
-    d.innerHTML = `<div class="bp-title">${esc(s.name)}</div>
-      <div class="bp-meta">${cat.title.split(' ')[0]} gdzieś w tym kółku · ${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
-      ${s.desc ? `<button class="sp-hint">Pokaż podpowiedź</button><p class="sp-desc" hidden>${esc(s.desc)}</p>` : ''}
+    d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
+      <div class="bp-meta">gdzieś w tym kółku · ${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
+      ${done ? (s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : '') : `
+      <button class="sp-hint sp-h1">Podpowiedź 1: gdzie szukać</button>
+      <p class="sp-desc sp-where" hidden>${esc(s.where || 'Brak podpowiedzi.')}</p>
+      <button class="sp-hint sp-h2" hidden>Podpowiedź 2: co to jest</button>
+      <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}</div>`}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
       <button class="bp-next">${cat.nextLabel} →</button>
-      ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${o.cat.title.split(' ')[0]} ${esc(o.name)}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
-    const h = d.querySelector('.sp-hint');
-    if (h) h.onclick = () => setTimeout(() => { h.remove(); d.querySelector('.sp-desc').hidden = false; popup.update(); });
+      ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${esc(shownName(o))}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
+    const reveal = (btn, sel, next) => btn && (btn.onclick = () => setTimeout(() => {
+      btn.remove(); d.querySelector(sel).hidden = false; if (next) d.querySelector(next).hidden = false; popup.update();
+    }));
+    reveal(d.querySelector('.sp-h1'), '.sp-where', '.sp-h2');
+    reveal(d.querySelector('.sp-h2'), '.sp-what');
     d.querySelectorAll('.sp-other').forEach(b => b.onclick = () => setTimeout(() => {
       const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
     }));
