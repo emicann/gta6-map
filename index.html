@@ -106,6 +106,7 @@
   /* no slide animations while the page loads (the map would be laid out mid-animation) */
   .preload, .preload * { transition: none !important; }
   @media (prefers-reduced-motion: reduce) { #map, #sidebar, #sbtoggle, .toast, .bar i { transition: none; } }
+.leaflet-tile{outline:1px solid transparent}
 </style>
 </head>
 <body class="preload">
@@ -153,7 +154,7 @@
   // Tiles: tiles/in-game/{z}/{x}/{y}.webp, 256px, flat (non-geographic) grid.
   // In CRS.Simple one map unit = one pixel at zoom 0. The land area at zoom 6 spans
   // tile cols 42-206 and rows 42-198, i.e. units 168-828 (x) and 168-796 (y).
-  const NATIVE_MAX = 6;
+  const NATIVE_MAX = 7;
   const bounds = L.latLngBounds([-796, 168], [-168, 828]);
 
   // sidebar open state must be known before the map measures itself
@@ -166,9 +167,10 @@
     crs: L.CRS.Simple,
     minZoom: 0,
     maxZoom: NATIVE_MAX + 1,          // 1 extra level of digital zoom beyond the tiles
-    zoomSnap: 1,                      // whole zoom levels only: fractional zooms cause hairline tile seams
-    zoomDelta: 1,
-    wheelPxPerZoomLevel: 120,
+    zoomSnap: 0,                      // smooth zoom (pinch/wheel); seams are hidden by the tile outline CSS
+    zoomDelta: 0.5,
+    wheelPxPerZoomLevel: 90,
+    wheelDebounceTime: 20,
     maxBounds: bounds.pad(0.25),
     maxBoundsViscosity: 0.8,
     tapHold: true,                    // long press = add a building (iPad Safari reports as desktop, so force it)
@@ -207,7 +209,7 @@
   // Zoom level readout
   const Info = L.Control.extend({ onAdd() { this._d = L.DomUtil.create('div', 'hud'); return this._d; } });
   const info = new Info({ position: 'bottomright' }).addTo(map);
-  const render = () => { info._d.innerHTML = `Zoom <b>${map.getZoom()}</b>`; };
+  const render = () => { info._d.innerHTML = `Zoom <b>${map.getZoom().toFixed(1)}</b>`; };
   map.on('zoomend', render); render();
 
   // Keep view in the URL hash so a refresh returns to the same spot: #zoom/x/y
@@ -215,7 +217,7 @@
   if (m) map.setView([-m[3], +m[2]], +m[1], { animate: false });
   map.on('moveend', () => {
     const c = map.getCenter();
-    history.replaceState(null, '', `#${map.getZoom()}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
+    history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
 <script src="buildings.js"></script>
