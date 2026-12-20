@@ -31,7 +31,7 @@
   function setup(cat, data) {
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
-      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], cat }
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], cat }
       : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
@@ -110,10 +110,13 @@
   }
   // Areas don't give the answer away: the name only shows once found or after the second hint.
   const shownName = s => s.cat.found.has(s.id) ? s.name : s.cat.label;
+  const PARTY = { D: '👥 w dwójkę', SJ: '👤 pojedynczo (Jason)', SL: '👤 pojedynczo (Lucia)' };
+  const partyLine = s => `<div class="sp-party">${PARTY[s.party] || '👥/👤 nie wiadomo, czy w dwójkę, czy pojedynczo'}</div>`;
   function selectArea(s, fly, others, d, done) {
     const cat = s.cat;
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
       <div class="bp-meta">gdzieś w tym kółku · ${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
+      ${partyLine(s)}
       ${done ? (s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : '') : `
       <button class="sp-hint sp-h1">Podpowiedź 1: gdzie szukać</button>
       <p class="sp-desc sp-where" hidden>${esc(s.where || 'Brak podpowiedzi.')}</p>

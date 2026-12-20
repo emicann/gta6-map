@@ -21,3 +21,5 @@ Changes: positions are deliberately blurred into circles (the centre is moved up
 from the real spot) and a neighbourhood and county name was added from gtadb.org's
 sections data, and a "where to look" hint from the nearest street and landmark in gtadb.org's
 roads and landmarks data (gtadb.org and contributors, CC BY 4.0); radius 3.5 map units; Polish texts from its l10n-pl.json.
+eggs.json / events.json are rebuilt with tools/build_areas.py (see its header for inputs).
+"Duo or solo" (tools/party.json) is hand-checked from the source descriptions; most entries don't say.
