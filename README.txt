@@ -26,3 +26,11 @@ eggs.json / events.json are rebuilt with tools/build_areas.py (see its header fo
 
 Znajdźki z neta (net.json): places the map owner picked from social media posts; the positions come
 from Open GTA 6 Map (CC BY 4.0), the descriptions were written here. No images from the posts are used.
+
+Synchronizacja między urządzeniami (sync.js)
+- Postęp (odwiedzone budynki, ręcznie dodane budynki, wszystkie znajdźki) trafia do
+  prywatnego gista "gta6-map-sync.json" na koncie GitHub właściciela tokena.
+- Na każdym urządzeniu wkleja się raz token GitHub z samym uprawnieniem "gist".
+  Token zostaje tylko w localStorage tej przeglądarki.
+- Scalanie: zmiany z tego urządzenia od ostatniej synchronizacji (dodane i usunięte)
+  nakładają się na zawartość gista, więc odznaczenie też się przenosi.

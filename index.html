@@ -154,6 +154,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .fold-body > .controls:last-child, .fold-body > .progress + .controls { border-bottom: 0; }
 .fold-body .progress { border-bottom: 0; padding-top: 2px; }
 .fold-body #sectors { padding-top: 0; }
+.sync { margin: 10px 0 14px; display: grid; gap: 6px; }
+.sync a { color: var(--gold); }
 </style>
 </head>
 <body class="preload">
@@ -198,7 +200,19 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   <div class="fold-body"><ul id="sectors"></ul></div>
   </section>
   <details class="more">
-    <summary>Kopia zapasowa</summary>
+    <summary>Synchronizacja i kopia zapasowa</summary>
+    <div class="sync">
+      <b>🔄 Automatyczna synchronizacja</b>
+      <div id="sync-status" class="c-note"></div>
+      <div class="more-btns">
+        <button id="sync-on">Włącz synchronizację</button>
+        <button id="sync-now" hidden>Synchronizuj teraz</button>
+        <button id="sync-off" hidden class="danger">Wyłącz na tym urządzeniu</button>
+      </div>
+      <small>Postęp trafia do prywatnego gista na Twoim GitHubie. Na każdym urządzeniu wklej raz ten sam token:
+        <a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Mapa%20GTA%206%20sync" target="_blank" rel="noopener">utwórz token</a>
+        (zaznaczone tylko „gist”, ważność: „No expiration”), skopiuj go i kliknij „Włącz synchronizację”.</small>
+    </div>
     <div class="more-btns">
       <button id="bexport">Zapisz kopię (plik)</button>
       <label>Wczytaj kopię<input type="file" id="bimport" accept=".json,application/json" hidden></label>
@@ -281,6 +295,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
+<script src="sync.js"></script>
 <script src="buildings.js"></script>
 <script src="collectibles.js"></script>
 <script>
