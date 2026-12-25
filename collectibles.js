@@ -35,7 +35,7 @@
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
       ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], cat }
-      : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], cat });
+      : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
     cat.found = new Set(load(cat.store, []).filter(id => ids.has(id)));
@@ -72,6 +72,8 @@
         ? L.circle(ll(s.x, s.y), Object.assign({ radius: cat.radius, renderer: areaRenderer, interactive: false }, areaStyle(false)))
         : L.marker(ll(s.x, s.y), { icon: icon(false), keyboard: false, title: s.name, bubblingMouseEvents: false });
       if (!cat.area) m.on('click', () => select(s));
+      if (s.approx) s.ring = L.circle(ll(s.x, s.y), { radius: s.approx, renderer: areaRenderer, interactive: false,
+        color: cat.colour, weight: 1.5, dashArray: '4 4', fillColor: cat.colour, fillOpacity: 0.1 });
       markerOf.set(s.id, m);
     });
     cat.refresh = () => {
@@ -80,6 +82,7 @@
         const done = cat.found.has(s.id);
         if (done && cat.ui.hideFound) return;
         const m = markerOf.get(s.id); cat.area ? m.setStyle(areaStyle(done)) : m.setIcon(icon(done)); layer.addLayer(m);
+        if (s.ring) layer.addLayer(s.ring);
       });
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
       q('.c-count').textContent = `${cat.found.size} / ${S.length}`;
@@ -100,6 +103,7 @@
     if (cat.area) return selectArea(s, fly, others || [], d, done);
     d.innerHTML = `<div class="bp-title">${esc(s.name)}</div>
       <div class="bp-meta">${s.who ? esc(s.who) + ' · ' : ''}${done ? cat.doneMeta : cat.notDone}</div>
+      ${s.approx ? '<div class="sp-party">📍 lokalizacja przybliżona: szukaj w zaznaczonym kółku</div>' : ''}
       ${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}
       ${s.shot ? `<img class="sp-shot" src="${esc(s.shot)}" alt="" loading="lazy">` : ''}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
