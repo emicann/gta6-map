@@ -34,3 +34,7 @@ Synchronizacja między urządzeniami (sync.js)
   Token zostaje tylko w localStorage tej przeglądarki.
 - Scalanie: zmiany z tego urządzenia od ostatniej synchronizacji (dodane i usunięte)
   nakładają się na zawartość gista, więc odznaczenie też się przenosi.
+
+Nazwy dzielnic (labels.js, labels.json)
+- Nazwy i granice dzielnic oraz hrabstw: gtadb.org (sections), CC BY 4.0.
+- Przebudowa: python3 tools/build_labels.py --gtadb <katalog z sections.json> --out labels.json

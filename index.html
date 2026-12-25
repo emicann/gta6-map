@@ -156,6 +156,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .fold-body #sectors { padding-top: 0; }
 .sync { margin: 10px 0 14px; display: grid; gap: 6px; }
 .sync a { color: var(--gold); }
+.nb-label { pointer-events: none; white-space: nowrap; }
+.nb-label span { display: block; transform: translate(-50%, -50%); font: 700 12px/1.1 system-ui, -apple-system, sans-serif; color: #fff; letter-spacing: .2px;
+  text-shadow: 0 0 3px rgba(15,23,42,.95), 0 0 2px rgba(15,23,42,.95), 0 1px 2px rgba(0,0,0,.6); }
+.nb-label.county span { font-size: 13px; text-transform: uppercase; letter-spacing: 1.5px; color: #fde68a; }
+.nb-label.water span { font-style: italic; font-weight: 600; color: #e0f2fe; }
 </style>
 </head>
 <body class="preload">
@@ -192,6 +197,13 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   </section>
   <div id="collect"></div>
   <div id="sb-status"></div>
+  <section class="fold closed" data-fold="labels">
+  <div class="fold-head">
+    <input type="checkbox" class="fold-show" id="lshow" checked aria-label="Pokaż nazwy dzielnic">
+    <button class="fold-btn" aria-expanded="false"><span>🏷️ Nazwy dzielnic</span><b></b><i class="chev">▾</i></button>
+  </div>
+  <div class="fold-body"><p class="hint" style="padding:0 16px 12px">Im bardziej przybliżysz, tym więcej nazw. Z daleka widać hrabstwa.</p></div>
+  </section>
   <section class="fold" data-fold="sectors">
   <div class="fold-head">
     <input type="checkbox" class="fold-show" id="gshow" checked aria-label="Pokaż siatkę sektorów">
@@ -284,8 +296,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   // Zoom level readout
   const Info = L.Control.extend({ onAdd() { this._d = L.DomUtil.create('div', 'hud'); return this._d; } });
   const info = new Info({ position: 'bottomright' }).addTo(map);
-  const render = () => { info._d.innerHTML = `Zoom <b>${map.getZoom().toFixed(1)}</b>`; };
-  map.on('zoomend', render); render();
+  const render = () => { const n = window.gtaPlaceAt ? window.gtaPlaceAt(map.getCenter()) : ''; info._d.innerHTML = `Zoom <b>${map.getZoom().toFixed(1)}</b>${n ? ' · ' + n : ''}`; };
+  map.on('zoomend moveend', render); render();
 
   // Keep view in the URL hash so a refresh returns to the same spot: #zoom/x/y
   const m = location.hash.match(/^#([\d.]+)\/(-?\d+)\/(-?\d+)/);
@@ -298,6 +310,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 <script src="sync.js"></script>
 <script src="buildings.js"></script>
 <script src="collectibles.js"></script>
+<script src="labels.js"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {
