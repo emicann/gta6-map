@@ -10,6 +10,9 @@
     { key: 'styles', file: 'styles.json', title: '💇 Magazyny ze stylami', colour: '#e879f9', shape: 'round', gameTotal: 45,
       store: 'gta6-styles-found-v1', uiStore: 'gta6-styles-ui-v1', done: 'Zeskanowany', notDone: 'jeszcze nie zeskanowany', doneMeta: 'zeskanowany',
       nextLabel: 'Najbliższy niezeskanowany', allDone: 'Wszystkie magazyny zeskanowane! 🎉' },
+    { key: 'net', file: 'net.json', title: '📱 Znajdźki z neta', colour: '#2dd4bf', shape: 'round net',
+      store: 'gta6-net-found-v1', uiStore: 'gta6-net-ui-v1', done: 'Sprawdzone', notDone: 'jeszcze nie sprawdzone', doneMeta: 'sprawdzone',
+      nextLabel: 'Najbliższe niesprawdzone', allDone: 'Wszystkie znajdźki z neta sprawdzone! 🎉' },
     // area: the file holds only a blurred centre; the real spot is somewhere inside the circle
     { key: 'eggs', file: 'eggs.json', title: '🥚 Easter eggi', label: '🥚 Easter egg', colour: '#38bdf8', area: true,
       store: 'gta6-eggs-found-v1', uiStore: 'gta6-eggs-ui-v1', done: 'Znalezione', notDone: 'jeszcze nie znalezione', doneMeta: 'znalezione',
