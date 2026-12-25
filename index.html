@@ -141,6 +141,19 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #sbtoggle { top: max(12px, env(safe-area-inset-top)); }
   body.sb-open .leaflet-control-container { visibility: hidden; }
 }
+.fold { border-bottom: 1px solid var(--line); }
+.fold-head { display: flex; align-items: center; gap: 4px; padding: 4px 8px 4px 14px; position: sticky; top: 0; background: var(--panel); z-index: 2; }
+.fold-show { width: 20px; height: 20px; flex: none; accent-color: var(--green); margin: 0 6px 0 0; cursor: pointer; }
+.fold-btn { flex: 1; display: flex; align-items: center; gap: 8px; font: inherit; font-size: 15px; font-weight: 600; color: var(--ink); background: none; border: 0; padding: 10px 4px; min-height: 48px; cursor: pointer; text-align: left; }
+.fold-btn span { flex: 1; }
+.fold-btn b { font-variant-numeric: tabular-nums; font-size: 14px; }
+.fold-btn .chev { font-style: normal; color: var(--muted); transition: transform .2s; width: 18px; text-align: center; }
+.fold.closed .chev { transform: rotate(-90deg); }
+.fold.closed .fold-body { display: none; }
+.fold.off .fold-btn span, .fold.off .fold-btn b { opacity: .5; }
+.fold-body > .controls:last-child, .fold-body > .progress + .controls { border-bottom: 0; }
+.fold-body .progress { border-bottom: 0; padding-top: 2px; }
+.fold-body #sectors { padding-top: 0; }
 </style>
 </head>
 <body class="preload">
@@ -149,6 +162,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     <h1>Mapa GTA 6</h1>
     <p>Ciemnoniebieskie budynki: odhaczaj te, w których już byłaś.</p>
   </div>
+  <section class="fold" data-fold="buildings">
+  <div class="fold-head">
+    <input type="checkbox" class="fold-show" id="bshow" checked aria-label="Pokaż budynki na mapie">
+    <button class="fold-btn" aria-expanded="true"><span>🏢 Ciemnoniebieskie budynki</span><b id="bcount2">…</b><i class="chev">▾</i></button>
+  </div>
+  <div class="fold-body">
   <div class="progress">
     <div class="nums"><b id="bcount">0 / 0</b><span id="bpct">0%</span></div>
     <div class="bar"><i id="bbar"></i></div>
@@ -167,10 +186,17 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     <button class="primary" id="bnext">Najbliższy nieodwiedzony</button>
     <p class="hint">Brakuje budynku? Przytrzymaj go palcem (na komputerze: prawy przycisk myszy), a pojawi się przycisk „Dodaj”.</p>
   </div>
+  </div>
+  </section>
   <div id="collect"></div>
   <div id="sb-status"></div>
-  <div class="sec-title">Sektory</div>
-  <ul id="sectors"></ul>
+  <section class="fold" data-fold="sectors">
+  <div class="fold-head">
+    <input type="checkbox" class="fold-show" id="gshow" checked aria-label="Pokaż siatkę sektorów">
+    <button class="fold-btn" aria-expanded="false"><span>🗺️ Sektory</span><b></b><i class="chev">▾</i></button>
+  </div>
+  <div class="fold-body"><ul id="sectors"></ul></div>
+  </section>
   <details class="more">
     <summary>Kopia zapasowa</summary>
     <div class="more-btns">
@@ -257,5 +283,25 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 </script>
 <script src="buildings.js"></script>
 <script src="collectibles.js"></script>
+<script>
+// collapsible panel sections; open/closed state kept per section
+(() => {
+  const KEY = 'gta6-fold-v1';
+  let st = {}; try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+  const apply = sec => {
+    const k = sec.dataset.fold, open = st[k] ?? (k === 'buildings');
+    sec.classList.toggle('closed', !open);
+    sec.querySelector('.fold-btn').setAttribute('aria-expanded', open);
+  };
+  window.gtaFold = apply;
+  document.querySelectorAll('.fold').forEach(apply);
+  document.getElementById('sidebar').addEventListener('click', e => {
+    const b = e.target.closest('.fold-btn'); if (!b) return;
+    const sec = b.closest('.fold'); st[sec.dataset.fold] = sec.classList.contains('closed');
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (err) {}
+    apply(sec);
+  });
+})();
+</script>
 </body>
 </html>

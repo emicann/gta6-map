@@ -68,7 +68,7 @@
       save();
     }
   } catch (e) {}
-  let ui = { filter: 'all', pins: true, grid: true, open: innerWidth > 700 };
+  let ui = { filter: 'all', pins: true, grid: true, show: true, open: innerWidth > 700 };
   try { ui = Object.assign(ui, JSON.parse(localStorage.getItem(UI_KEY) || '{}')); } catch (e) {}
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify([...visited])); } catch (e) { toast('Nie udało się zapisać'); }
@@ -106,6 +106,7 @@
 
   function shown(b) {
     const v = visited.has(b.id);
+    if (!ui.show) return false;
     return ui.filter === 'all' || (ui.filter === 'todo' && !v) || (ui.filter === 'done' && v);
   }
   function refreshLayers() {
@@ -338,7 +339,7 @@
   function renderSidebar() {
     groupSectors();
     const n = visited.size, total = B.length, pct = total ? n / total * 100 : 0;
-    $('bcount').textContent = `${n} / ${total}`;
+    $('bcount').textContent = `${n} / ${total}`; $('bcount2').textContent = `${n} / ${total}`;
     $('bpct').textContent = `${pct.toFixed(1).replace('.', ',')}%`;
     $('bbar').style.width = pct + '%';
     $('sectors').innerHTML = sectorNames.map(s => {
@@ -348,7 +349,8 @@
         <span class="s-num">${d}/${list.length}</span></button></li>`;
     }).join('');
     document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x.dataset.f === ui.filter));
-    $('tpins').checked = ui.pins; $('tgrid').checked = ui.grid;
+    $('tpins').checked = ui.pins; $('tgrid').checked = ui.grid; $('gshow').checked = ui.grid;
+    $('bshow').checked = ui.show; $('bshow').closest('.fold').classList.toggle('off', !ui.show);
     $('sidebar').classList.toggle('open', ui.open);
     $('sbtoggle').setAttribute('aria-expanded', ui.open);
   }
@@ -361,7 +363,8 @@
   };
   document.querySelectorAll('.seg button').forEach(btn => btn.onclick = () => { ui.filter = btn.dataset.f; saveUi(); refreshLayers(); renderSidebar(); map.closePopup(); });
   $('tpins').onchange = e => { ui.pins = e.target.checked; saveUi(); refreshLayers(); };
-  $('tgrid').onchange = e => { ui.grid = e.target.checked; saveUi(); ui.grid ? gridLayer.addTo(map) : map.removeLayer(gridLayer); };
+  $('tgrid').onchange = $('gshow').onchange = e => { ui.grid = e.target.checked; saveUi(); renderSidebar(); ui.grid ? gridLayer.addTo(map) : map.removeLayer(gridLayer); };
+  $('bshow').onchange = e => { ui.show = e.target.checked; saveUi(); refreshLayers(); renderSidebar(); map.closePopup(); };
   $('sbtoggle').onclick = () => { ui.open = !ui.open; saveUi(); renderSidebar(); setTimeout(() => map.invalidateSize(), 260); };
   // phones: the panel covers the map, so close it when a button sends you to the map or you touch the map
   const closeOnPhone = () => { if (innerWidth <= 700 && ui.open) { ui.open = false; saveUi(); renderSidebar(); } };

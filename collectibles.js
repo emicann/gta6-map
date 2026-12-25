@@ -44,17 +44,22 @@
     cat.saveUi = () => { try { localStorage.setItem(cat.uiStore, JSON.stringify(cat.ui)); } catch (e) {} };
     cat.merge = list => { const n = cat.found.size; (list || []).forEach(id => ids.has(id) && cat.found.add(id)); cat.save(); cat.refresh(); return cat.found.size - n; };
 
-    const sec = document.createElement('div');
-    sec.className = 'controls collect';
-    sec.innerHTML = `<div class="sec-head"><span>${cat.title}</span><b class="c-count">…</b></div>
+    const sec = document.createElement('section');
+    sec.className = 'fold collect';
+    sec.dataset.fold = cat.key;
+    sec.innerHTML = `<div class="fold-head">
+        <input type="checkbox" class="fold-show c-show" aria-label="Pokaż na mapie: ${cat.title}" style="accent-color:${cat.colour}">
+        <button class="fold-btn" aria-expanded="false"><span>${cat.title}</span><b class="c-count">…</b><i class="chev">▾</i></button>
+      </div>
+      <div class="fold-body"><div class="controls">
       <div class="bar"><i class="c-bar" style="background:${cat.colour}"></i></div>
       ${cat.gameTotal && cat.gameTotal > S.length ? `<small class="c-note">Na mapie ${S.length} z ${cat.gameTotal} w grze: reszty nie ma jeszcze w otwartych danych.</small>` : ''}
       <div class="checks">
-        <label><input type="checkbox" class="c-show"> Pokaż</label>
         <label><input type="checkbox" class="c-hide"> Ukryj ${cat.doneMeta.replace(/y$/, 'e')}</label>
       </div>
-      <button class="primary c-next" style="background:${cat.colour}">${cat.nextLabel}</button>`;
+      <button class="primary c-next" style="background:${cat.colour}">${cat.nextLabel}</button></div></div>`;
     box.appendChild(sec);
+    if (window.gtaFold) window.gtaFold(sec);
     const q = s => sec.querySelector(s);
 
     const layer = L.layerGroup();
@@ -87,7 +92,7 @@
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
       q('.c-count').textContent = `${cat.found.size} / ${S.length}`;
       q('.c-bar').style.width = (100 * cat.found.size / S.length) + '%';
-      q('.c-show').checked = cat.ui.show; q('.c-hide').checked = cat.ui.hideFound;
+      q('.c-show').checked = cat.ui.show; sec.classList.toggle('off', !cat.ui.show); q('.c-hide').checked = cat.ui.hideFound;
     };
     q('.c-show').onchange = e => { cat.ui.show = e.target.checked; cat.saveUi(); cat.refresh(); };
     q('.c-hide').onchange = e => { cat.ui.hideFound = e.target.checked; cat.saveUi(); cat.refresh(); };
