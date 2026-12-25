@@ -363,6 +363,10 @@
   $('tpins').onchange = e => { ui.pins = e.target.checked; saveUi(); refreshLayers(); };
   $('tgrid').onchange = e => { ui.grid = e.target.checked; saveUi(); ui.grid ? gridLayer.addTo(map) : map.removeLayer(gridLayer); };
   $('sbtoggle').onclick = () => { ui.open = !ui.open; saveUi(); renderSidebar(); setTimeout(() => map.invalidateSize(), 260); };
+  // phones: the panel covers the map, so close it when a button sends you to the map or you touch the map
+  const closeOnPhone = () => { if (innerWidth <= 700 && ui.open) { ui.open = false; saveUi(); renderSidebar(); } };
+  $('sidebar').addEventListener('click', e => { if (e.target.closest('button.primary, .c-next, [data-next]')) setTimeout(closeOnPhone, 0); });
+  map.on('dragstart', closeOnPhone);
   $('bnext').onclick = () => {
     const c = map.getCenter(), at = { px: c.lng * UNIT, py: -c.lat * UNIT };
     nearest(at);

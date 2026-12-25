@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>Mapa GTA 6</title>
 <link rel="stylesheet" href="leaflet/leaflet.css">
@@ -124,6 +124,23 @@
 .c-note { color: var(--muted); font-size: 12px; line-height: 1.35; }
 .sp-desc { margin: 0 0 8px; font-size: 13px; line-height: 1.4; }
 .sp-shot { display: block; width: 100%; border-radius: 6px; margin-bottom: 8px; }
+/* the whole sidebar scrolls (the collectible sections sit below the controls) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+#sidebar { z-index: 1100; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; padding-bottom: env(safe-area-inset-bottom); }
+#sbtoggle { z-index: 1101; }
+#sectors { flex: none; overflow: visible; }
+.bpopup .leaflet-popup-content { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 700px) {
+  .sb-head { padding: 12px 14px 8px; }
+  .sb-head h1 { font-size: 18px; }
+  .progress, .controls { padding: 10px 14px; }
+  .leaflet-control-attribution { font-size: 9px; max-width: 70vw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .bpopup .leaflet-popup-content { min-width: 0; width: min(270px, 76vw) !important; margin: 12px 12px 10px; }
+  .bp-title { font-size: 15px; }
+  .hud { font-size: 11px; padding: 4px 8px; }
+  #sbtoggle { top: max(12px, env(safe-area-inset-top)); }
+  body.sb-open .leaflet-control-container { visibility: hidden; }
+}
 </style>
 </head>
 <body class="preload">
