@@ -34,7 +34,7 @@
   function setup(cat, data) {
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
-      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], when: a[10] || '', group: a[11] || '', cat }
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], when: a[10] || '', group: a[11] || '', ref: a[12] || '', cat }
       : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
@@ -182,6 +182,7 @@
       <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
       ${partyLine(s)}
       ${done && s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}
+      ${done && s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}
       <button class="sp-hint sp-h1"${done ? ' hidden' : ''}>Podpowiedź 1: obszar</button>
       <p class="sp-desc sp-where" hidden>Gdzieś w tym kółku. ${esc(s.where || '')}</p>
       <button class="sp-hint sp-h2"${done ? '' : ' hidden'}>${done ? '📍 Dokładne miejsce' : 'Podpowiedź 2: dokładne miejsce'}</button>
@@ -189,7 +190,7 @@
       <button class="sp-hint sp-h3" hidden>Podpowiedź 3: inne miejsca</button>
       <p class="sp-desc sp-sib" hidden>${sib.length ? `To samo widziano też w ${sib.length} ${sib.length === 1 ? 'innym miejscu' : 'innych miejscach'}: pomarańczowe kropki na mapie.` : 'Nie ma go w innych miejscach (według danych).'}</p>
       ${done ? '' : `<button class="sp-hint sp-h4" hidden>Podpowiedź 4: co to jest</button>
-      <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}</div>`}
+      <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}${s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}</div>`}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
       <button class="bp-next">${cat.nextLabel} →</button>
       ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${esc(shownName(o))}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;

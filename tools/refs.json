@@ -1,0 +1,116 @@
+{
+ "_note": "What an easter egg refers to, in Polish. 'ids' are exact item ids; 'match' is a case-insensitive regex on the English name (applied when no id entry exists). Written by hand; only references we are confident about.",
+ "ids": {
+  "easter-egg-003": "Serial „Dexter” (2006–2013): Dexter Morgan, analityk śladów krwi z policji w Miami, który po godzinach jest seryjnym mordercą zabijającym innych morderców.",
+  "easter-egg-016": "Serial „Dexter”: tak wyglądało jego „pomieszczenie do zabijania” – wszystko owinięte folią, noże i narzędzia.",
+  "easter-egg-237": "Serial „Dexter”: jego łódź nazywała się „Slice of Life”. Na niej wywoził ciała w worki do oceanu.",
+  "easter-egg-045": "Serial „Breaking Bad”, sezon 5, odcinek 3 („Hazard Pay”): Walt i Jesse gotują metę w domach pod namiotami do odkażania, udając firmę „Vamonos Pest”.",
+  "easter-egg-121": "Serial „Breaking Bad”, sezon 3: wściekły Walt rzuca pizzą, która ląduje na dachu jego domu. Fani do dziś rzucają pizze na dach prawdziwego domu z serialu.",
+  "easter-egg-039": "Film „Człowiek z blizną” („Scarface”, 1983) z Alem Pacino: słynna scena z piłą łańcuchową w hotelu w Miami, gdzie interes Tony’ego Montany idzie bardzo źle.",
+  "easter-egg-258": "Film „Człowiek z blizną” („Scarface”, 1983): Tony Montana, kubański uchodźca, który zostaje bossem narkotykowym w Miami. „Yeyo” to jego słowo na kokainę.",
+  "easter-egg-030": "GTA V, misja „Father/Son”: syn Michaela sprzedaje jego jacht, a ty gonisz złodziei po autostradzie. Tutaj ta łódź się „odnalazła”.",
+  "easter-egg-014": "GTA V: Bugstar to firma od zwalczania szkodników. W przygotowaniach do skoku na jubilera kradniesz ich furgonetkę i przebierasz się za ich pracowników.",
+  "easter-egg-044": "Seria „Super Mario” Nintendo: Mario uderza głową w bloki ze znakiem zapytania, z których wypadają monety i bonusy.",
+  "easter-egg-055": "GTA San Andreas (2004): Grove Street to ulica, na której mieszka CJ i jego gang Grove Street Families. „Grove Street, home” to jeden z najbardziej znanych tekstów serii.",
+  "easter-egg-057": "GTA Vice City (2002): Tommy Vercetti, bohater tamtej gry, był gangsterem z włoskim nazwiskiem, który przejął Vice City w latach 80. Dziś miałby około 75 lat.",
+  "easter-egg-091": "GTA Vice City (2002): Tommy Vercetti chodził w niebieskiej hawajskiej koszuli w kwiaty. To jego znak rozpoznawczy.",
+  "easter-egg-111": "GTA Vice City (2002): krasnal przebrany za Tommy’ego Vercettiego, bohatera tamtej gry, w jego hawajskiej koszuli.",
+  "easter-egg-081": "GTA Vice City (2002): cały ten sekretny wątek prowadzi do „starego” Vice City z tamtej gry.",
+  "easter-egg-082": "GTA Vice City (2002): krok sekretnego wątku, który prowadzi do „starego” Vice City z tamtej gry.",
+  "easter-egg-083": "GTA Vice City (2002): krok sekretnego wątku, który prowadzi do „starego” Vice City z tamtej gry.",
+  "easter-egg-085": "GTA Vice City (2002): trafiasz do miasta z tamtej gry, w latach 80., i dostajesz koszulę i motocykl Tommy’ego Vercettiego.",
+  "easter-egg-065": "Muzyka z poprzednich części GTA: pianino gra motywy przewodnie wcześniejszych gier serii.",
+  "easter-egg-084": "Muzyka z poprzednich części GTA: dema na keyboardzie to motywy z intra GTA Vice City i GTA IV.",
+  "easter-egg-128": "Muzyka z poprzednich części GTA: demo syntezatora gra motyw z GTA Vice City i inne.",
+  "easter-egg-138": "Muzyka z poprzednich części GTA: to motyw przewodni GTA IV (2008), z Liberty City.",
+  "easter-egg-235": "GTA III (2001): pasy na jezdni grają dźwięk pagera, przez który zleceniodawcy dzwonili do bohatera tamtej gry.",
+  "easter-egg-095": "„Wojownicze Żółwie Ninja”: cztery żółwie mutanty, które mieszkają w kanałach i kochają pizzę.",
+  "easter-egg-108": "Red Dead Redemption 2 (2018), też od Rockstara: misja, w której gang Arthura Morgana napada na posiadłość rodziny Braithwaite i ją podpala.",
+  "easter-egg-188": "Red Dead Redemption 2 (2018): Arthur Morgan to bohater tamtej gry, kowboj z gangu Dutcha van der Linde.",
+  "easter-egg-275": "Red Dead Redemption: Undead Nightmare (2010): dodatek z zombie na Dzikim Zachodzie. Wszystko zaczyna się od przeklętej jadeitowej maski.",
+  "easter-egg-283": "Red Dead Redemption (2010), też od Rockstara: wóz z czasów Dzikiego Zachodu, jak te z tamtej gry.",
+  "easter-egg-197": "Gra słów na „Red Dead Redemption”, westernową serię Rockstara: „Rad Dads Redemption”, czyli coś jak „Odkupienie fajnych tatuśków”.",
+  "easter-egg-131": "Film „Park Jurajski” (1993): żółto-zielone samochody, którymi goście jeździli po parku z dinozaurami.",
+  "easter-egg-186": "Serial „The Office”: Dunder Mifflin to firma papiernicza, w której pracuje cała ekipa serialu.",
+  "easter-egg-198": "Horror „Piątek trzynastego”: zamaskowany morderca Jason Voorhees zabija maczetą. Imię jak u bohatera GTA 6, Jasona.",
+  "easter-egg-035": "Horrory „Piła” („Saw”): tajemniczy morderca porywa ludzi i każe im przejść okrutne „gry”.",
+  "easter-egg-204": "Klasyczne GTA: zabawki pojazdów z GTA III, Vice City i San Andreas, np. taksówki z GTA III i furgonetki z lodami Mr Whoopee z Vice City.",
+  "easter-egg-212": "GTA IV (2008): „Platypus” to statek, którym Niko Bellic przypływa do Liberty City na samym początku gry.",
+  "easter-egg-219": "Gra „Dark Souls II”: „Glory Souls II” to jej parodia, a Dark Souls słynie z tego, że jest bardzo trudna.",
+  "easter-egg-232": "Scott Storch to prawdziwy producent muzyczny z Miami (m.in. klawisze w „Still D.R.E.” Dr. Dre). Słynął z ogromnej fortuny, którą roztrwonił.",
+  "easter-egg-262": "GTA Online: postać luchadory, zapaśniczki w masce w stylu meksykańskiej lucha libre.",
+  "easter-egg-259": "GTA Online: „The Wizard’s Ruin” to grywalny automat w salonie gier z dodatku do GTA Online.",
+  "easter-egg-142": "Streetbeefs: prawdziwa liga walk z podwórka z YouTube’a. Ludzie rozwiązują spory w klatce, zamiast na ulicy.",
+  "easter-egg-145": "Kubańscy „balseros”: ludzie, którzy uciekali z Kuby na Florydę na prowizorycznych tratwach.",
+  "easter-egg-017": "Prawdziwe „narkołodzie”: półzanurzalne łodzie, którymi kartele przemycają kokainę do USA, żeby nie wykrył ich radar.",
+  "hidden-package-091": "Prawdziwa historia z 1970 roku: w Oregonie wysadzono dynamitem martwego wieloryba na plaży. Kawałki spadły na samochody i widzów.",
+  "hidden-package-107": "Prawdziwe „lizanie ropuch”: niektóre ropuchy mają na skórze substancję halucynogenną. Na Florydzie są to też szkodniki, które trują psy.",
+  "hidden-package-129": "Legenda o Fontannie Młodości: hiszpański konkwistador Ponce de León miał jej szukać na Florydzie w XVI wieku.",
+  "hidden-package-123": "GTA San Andreas: The Definitive Edition (2021): w kodzie tej gry znaleziono dom, który fani uznali za zapowiedź GTA 6. Tutaj stoi naprawdę.",
+  "easter-egg-087": "Film „Pogromcy duchów” („Ghostbusters”, 1984): biało-czerwony samochód Ecto-1, którym jeździli łowcy duchów.",
+  "easter-egg-093": "„W wysokiej trawie” Stephena Kinga i Joe Hilla (film Netflixa z 2019 r.): z pola wysokiej trawy dochodzi głos dziecka wołającego o pomoc, a kto wejdzie, już nie wychodzi.",
+  "easter-egg-314": "„Smętarz dla zwierzaków” („Pet Sematary”) Stephena Kinga: pogrzebane zwierzęta wracają do życia, ale już nie takie same.",
+  "easter-egg-308": "Prawdziwa Wielka Pacyficzna Plama Śmieci, nazywana „siódmym kontynentem”: ogromne skupisko plastiku na oceanie.",
+  "easter-egg-321": "Legenda o Atlantydzie: zatopionym mieście opisanym przez Platona.",
+  "easter-egg-112": "Telemundo: prawdziwa hiszpańskojęzyczna stacja telewizyjna z siedzibą pod Miami, słynąca z telenowel.",
+  "easter-egg-166": "Prawdziwy ruch „płaskoziemców”, ludzi przekonanych, że Ziemia jest płaska.",
+  "easter-egg-254": "„Ściana śmierci”: prawdziwy pokaz jarmarczny, w którym motocykliści jeżdżą po pionowej ścianie drewnianej beczki.",
+  "easter-egg-025": "Według opisu w danych: dom z zakończenia kreskówki „Hey Arnold!”.",
+  "easter-egg-196": "Według opisu w danych: nawiązanie do prawdziwej, viralowej historii człowieka dryfującego na morzu.",
+  "easter-egg-207": "Bonnie i Clyde: para przestępców napadająca na banki w USA w latach 30. Tutaj ich odpowiednik to Martha Washington i Lyle McKenzie.",
+  "easter-egg-210": "Zabójstwo prezydenta przez Kubańczyków przypomina teorie spiskowe wokół zamachu na Johna F. Kennedy’ego, w których często pojawia się wątek kubański.",
+  "easter-egg-099": "Według gry to pomnik „Czterech koni”. Globus, do którego da się wlecieć, to ulubiony motyw szukaczy sekretów w GTA.",
+  "easter-egg-115": "Nie znam tu nawiązania do filmu, gry ani prawdziwej historii. Wygląda na zwykłą ciekawostkę świata gry."
+ },
+ "match": [
+  [
+   "no ?flush|herbie",
+   "Wątek fikcyjnego ruchu „#NoFlushers” (ludzie, którzy nie spłukują wody). To parodia ruchów spiskowych, a kody QR prowadzą do sekretnej misji „Don’t Flush”. Rockstar wrzucił też kod do prawdziwej strony internetowej."
+  ],
+  [
+   "skunk ape|bigfoot",
+   "Skunk Ape: prawdziwa legenda z Florydy, tamtejsza wersja Wielkiej Stopy. Ma to być śmierdzący, włochaty małpolud żyjący na bagnach Everglades."
+  ],
+  [
+   "waning sands|karen",
+   "Satyra na „Karen” i wspólnoty mieszkaniowe w USA: seryjna morderczyni z Waning Sands zabija sąsiadów za „przewinienia” w stylu złego koloru ścian, bałaganu w ogrodzie czy hałasu."
+  ],
+  [
+   "leviathan|sea monster|kraken|monsters are real|oceans are not",
+   "Legendy o potworach morskich: Lewiatan to biblijny potwór morski, a kraken to gigantyczna ośmiornica z legend skandynawskich żeglarzy. W grze to wątek „potwór istnieje”."
+  ],
+  [
+   "alien|ufo|spaceship|abduct",
+   "Teorie o UFO i porwaniach przez kosmitów. To też tradycja GTA: o UFO w GTA San Andreas krążyły legendy, a w GTA V UFO naprawdę pojawiało się nad górą Chiliad."
+  ],
+  [
+   "mutilated cow|cow carcass",
+   "Teorie o „okaleczaniu bydła”: krowy znajdowane z dziwnymi ranami, przypisywane kosmitom albo tajnym eksperymentom."
+  ],
+  [
+   "hollow earth|earth is hollow",
+   "Teoria spiskowa o „pustej Ziemi”: w środku planety ma być ukryty świat, czasem z kosmitami albo dawną cywilizacją."
+  ],
+  [
+   "simulation|self-aware",
+   "Teoria symulacji: pomysł, że żyjemy w komputerowej symulacji. Tu z przymrużeniem oka, bo postaci w grze naprawdę w niej żyją."
+  ],
+  [
+   "ghost cat|bombay cat|black cat|cat meow",
+   "„Smętarz dla zwierzaków” („Pet Sematary”) Stephena Kinga: duch kota prowadzi cię na cmentarz zwierząt."
+  ],
+  [
+   "president russo",
+   "Sekretny wątek gry o zamordowanym prezydencie Russo. Przypomina teorie spiskowe wokół zamachu na Johna F. Kennedy’ego, w których często pojawia się wątek kubański."
+  ],
+  [
+   "bird cult|birdgate|bird noises",
+   "Teoria spiskowa „Birds Aren’t Real”: prawdziwy, żartobliwy ruch, który twierdzi, że ptaki to rządowe drony szpiegowskie."
+  ],
+  [
+   "dodos rising",
+   "Fikcyjny ruch obrońców zwierząt z gry: „Dodos Rising”, czyli „powstanie dodo”. Dodo to ptak wytępiony przez ludzi."
+  ]
+ ],
+ "none": "Nie znam tu nawiązania do filmu, gry ani prawdziwej historii. Wygląda na zwykłą ciekawostkę świata gry."
+}

@@ -6,13 +6,14 @@ Inputs (pass the folders):
            locations.json, l10n-pl.json
   --gtadb  gtadb.org data (CC BY 4.0): search.json, sections.json, roads.json
 
-Each item: [id, cx, cy, name, description, place, where_hint, party, x, y, when, group]
+Each item: [id, cx, cy, name, description, place, where_hint, party, x, y, when, group, ref]
   cx, cy  centre moved up to 0.7 x RADIUS from the real spot, on purpose (the real spot is not stored)
   place   neighbourhood, county (gtadb sections)
   where   hint 1: nearest street / landmark, worded so it does not name the thing itself
   party   'D' together, 'SJ' solo as Jason, 'SL' solo as Lucia, '' not stated in the source
   x, y    the exact spot, shown only after the second hint
   when    time of day / chapter notes (tools/when.py), shown up front
+  ref     easter eggs only: what it refers to (tools/refs.json, written by hand)
   group   items sharing it are the same thing seen elsewhere (tools/groups.py + groups_extra.json)
 """
 import sys, argparse, collections, hashlib, json, math, random, re
@@ -92,6 +93,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from when import tag as when_tag
 from groups import norm as group_norm
 EXTRA = {i: k for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_extra.json'))).items() for i in v}
+REFS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'refs.json'), encoding='utf-8'))
+def ref_of(i):
+    if i['id'] in REFS['ids']: return REFS['ids'][i['id']]
+    for pat, text in REFS['match']:
+        if re.search(pat, i['name'] or '', re.I): return text
+    return REFS['none']
 PARTY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'party.json')))
 
 SRC = ('Open GTA 6 Map (fbritoferreira), CC BY 4.0, https://github.com/fbritoferreira/gta6 - only the %s category, '
@@ -109,7 +116,8 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
         where = 'Szukaj ' + ', '.join(parts) + '.' if parts else 'Szukaj z dala od ulic, w terenie.'
         items.append([i['id'], round(i['x'] + r * math.cos(a), 2), round(i['y'] + r * math.sin(a), 2),
                       name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], ''), round(i['x'], 2), round(i['y'], 2),
-                      ' · '.join(when_tag(i.get('description'))), EXTRA.get(i['id']) or group_norm(i['name'])])
+                      ' · '.join(when_tag(i.get('description'))), EXTRA.get(i['id']) or group_norm(i['name']),
+                      ref_of(i) if kind == 'easteregg' else ''])
     cnt = collections.Counter(x[11] for x in items)
     for x in items:
         if cnt[x[11]] < 2: x[11] = ''
