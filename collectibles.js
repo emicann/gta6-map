@@ -34,7 +34,7 @@
   function setup(cat, data) {
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
-      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], cat }
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], cat }
       : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
@@ -124,6 +124,11 @@
   const shownName = s => s.cat.found.has(s.id) ? s.name : s.cat.label;
   const PARTY = { D: '👥 w dwójkę', SJ: '👤 pojedynczo (Jason)', SL: '👤 pojedynczo (Lucia)' };
   const partyLine = s => `<div class="sp-party">${PARTY[s.party] || '👥/👤 nie wiadomo, czy w dwójkę, czy pojedynczo'}</div>`;
+  // exact spot of an area item, shown after the third hint; one at a time
+  const exactPin = L.marker([0, 0], { interactive: false, keyboard: false, zIndexOffset: 1000,
+    icon: L.divIcon({ className: 'exact-pin', html: '<i></i>', iconSize: [26, 26] }) });
+  const exactAt = s => { exactPin.setLatLng(ll(s.ex, s.ey)).addTo(map); };
+  map.on('popupclose', () => map.removeLayer(exactPin));
   function selectArea(s, fly, others, d, done) {
     const cat = s.cat;
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
@@ -134,6 +139,7 @@
       <p class="sp-desc sp-where" hidden>${esc(s.where || 'Brak podpowiedzi.')}</p>
       <button class="sp-hint sp-h2" hidden>Podpowiedź 2: co to jest</button>
       <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}</div>`}
+      ${s.ex != null ? `<button class="sp-hint sp-h3" ${done ? '' : 'hidden'}>${done ? '📍 Pokaż dokładne miejsce' : 'Podpowiedź 3: dokładne miejsce'}</button>` : ''}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
       <button class="bp-next">${cat.nextLabel} →</button>
       ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${esc(shownName(o))}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
@@ -141,7 +147,13 @@
       btn.remove(); d.querySelector(sel).hidden = false; if (next) d.querySelector(next).hidden = false; popup.update();
     }));
     reveal(d.querySelector('.sp-h1'), '.sp-where', '.sp-h2');
-    reveal(d.querySelector('.sp-h2'), '.sp-what');
+    reveal(d.querySelector('.sp-h2'), '.sp-what', '.sp-h3');
+    const h3 = d.querySelector('.sp-h3');
+    if (h3) h3.onclick = () => setTimeout(() => {
+      h3.remove(); exactAt(s);
+      popup.setLatLng(ll(s.ex, s.ey)); popup.update();
+      map.flyTo(ll(s.ex, s.ey), Math.max(map.getZoom(), 6), { duration: .6 });
+    });
     d.querySelectorAll('.sp-other').forEach(b => b.onclick = () => setTimeout(() => {
       const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
     }));

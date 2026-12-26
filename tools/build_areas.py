@@ -6,11 +6,12 @@ Inputs (pass the folders):
            locations.json, l10n-pl.json
   --gtadb  gtadb.org data (CC BY 4.0): search.json, sections.json, roads.json
 
-Each item: [id, cx, cy, name, description, place, where_hint, party]
+Each item: [id, cx, cy, name, description, place, where_hint, party, x, y]
   cx, cy  centre moved up to 0.7 x RADIUS from the real spot, on purpose (the real spot is not stored)
   place   neighbourhood, county (gtadb sections)
   where   hint 1: nearest street / landmark, worded so it does not name the thing itself
   party   'D' together, 'SJ' solo as Jason, 'SL' solo as Lucia, '' not stated in the source
+  x, y    the exact spot, shown only after the third hint
 """
 import argparse, collections, hashlib, json, math, random, re
 import numpy as np
@@ -101,8 +102,8 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
         parts = ([f'przy ulicy {s}'] if sd < 1.5 else [f'niedaleko ulicy {s}'] if sd < 5 else []) + ([f'blisko: {lm}'] if lm else [])
         where = 'Szukaj ' + ', '.join(parts) + '.' if parts else 'Szukaj z dala od ulic, w terenie.'
         items.append([i['id'], round(i['x'] + r * math.cos(a), 2), round(i['y'] + r * math.sin(a), 2),
-                      name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], '')])
+                      name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], ''), round(i['x'], 2), round(i['y'], 2)])
     json.dump({'source': SRC % label, 'radius': RADIUS,
-               'note': 'Areas only: each centre is moved by up to 0.7 x radius from the real spot, on purpose.', 'items': items},
+               'note': 'Each circle centre is moved by up to 0.7 x radius from the real spot on purpose; the exact spot (last two fields) is shown only after the third hint.', 'items': items},
               open(f'{args.out}/{out}', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(out, len(items), collections.Counter(x[7] for x in items))
