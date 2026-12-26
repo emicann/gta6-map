@@ -172,6 +172,39 @@
   const dot = (x, y, cls) => L.marker(ll(x, y), { interactive: false, keyboard: false, zIndexOffset: 1000,
     icon: L.divIcon({ className: 'exact-pin ' + cls, html: '<i></i>', iconSize: cls ? [18, 18] : [26, 26] }) });
   map.on('popupclose', () => exactLayer.clearLayers());
+  // ---- focus mode: all places of one thing, big and numbered, everything else dimmed ----
+  map.createPane('focus').style.zIndex = 660;
+  const focusLayer = L.layerGroup();
+  let focusOf = null;
+  const bar = document.createElement('div'); bar.className = 'focus-bar'; bar.hidden = true;
+  document.body.appendChild(bar);
+  function endFocus() {
+    focusOf = null; focusLayer.clearLayers(); map.removeLayer(focusLayer);
+    map.getContainer().classList.remove('focus'); bar.hidden = true;
+  }
+  function startFocus(s, sib) {
+    map.closePopup();
+    focusOf = s; focusLayer.clearLayers();
+    const all = [s, ...sib];
+    all.forEach((o, i) => {
+      const m = L.marker(ll(o.ex, o.ey), { pane: 'focus', keyboard: false, bubblingMouseEvents: false,
+        icon: L.divIcon({ className: 'focus-pin' + (i ? '' : ' here') + (o.cat.found.has(o.id) ? ' done' : ''),
+          html: `<b>${i + 1}</b>`, iconSize: [40, 40] }) });
+      m.on('click', () => map.flyTo(ll(o.ex, o.ey), Math.max(map.getZoom(), 6.5), { duration: .6 }));
+      focusLayer.addLayer(m);
+    });
+    focusLayer.addTo(map);
+    map.getContainer().classList.add('focus');
+    bar.innerHTML = `<span>🔎 To samo w <b>${all.length}</b> miejscach. Dotknij numeru, żeby przybliżyć.</span>
+      <button class="fb-all">Wszystkie</button><button class="fb-desc">Opis</button><button class="fb-x" aria-label="Zakończ">✕</button>`;
+    bar.hidden = false;
+    const fit = () => map.flyToBounds(L.latLngBounds(all.map(o => ll(o.ex, o.ey))).pad(0.25), { duration: .6, maxZoom: 5 });
+    bar.querySelector('.fb-all').onclick = fit;
+    bar.querySelector('.fb-desc').onclick = () => { const t = focusOf; endFocus(); if (t) select(t, false); };
+    bar.querySelector('.fb-x').onclick = endFocus;
+    fit();
+  }
+  window.gtaFocusActive = () => !!focusOf;
   const siblings = s => s.group ? s.cat.items.filter(o => o !== s && o.group === s.group) : [];
   const selCircle = L.circle([0, 0], { radius: 1, renderer: areaRenderer, interactive: false });
   map.on('popupclose', () => map.removeLayer(selCircle));
@@ -188,7 +221,7 @@
       <button class="sp-hint sp-h2"${done ? '' : ' hidden'}>${done ? '📍 Dokładne miejsce' : 'Podpowiedź 2: dokładne miejsce'}</button>
       <p class="sp-desc sp-exact" hidden>📍 Czerwona kropka na mapie.</p>
       <button class="sp-hint sp-h3" hidden>Podpowiedź 3: inne miejsca</button>
-      <p class="sp-desc sp-sib" hidden>${sib.length ? `To samo widziano też w ${sib.length} ${sib.length === 1 ? 'innym miejscu' : 'innych miejscach'}: pomarańczowe kropki na mapie.` : 'Nie ma go w innych miejscach (według danych).'}</p>
+      <p class="sp-desc sp-sib" hidden>${sib.length ? `To samo widziano też w ${sib.length} ${sib.length === 1 ? 'innym miejscu' : 'innych miejscach'}: pokazuję je na mapie jako duże numery.` : 'Nie ma go w innych miejscach (według danych).'}</p>
       ${done ? '' : `<button class="sp-hint sp-h4" hidden>Podpowiedź 4: co to jest</button>
       <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}${s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}</div>`}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
@@ -198,18 +231,24 @@
     const step = (btn, show, next, then) => btn && (btn.onclick = () => setTimeout(() => {
       btn.remove(); q(show).hidden = false; if (next && q(next)) q(next).hidden = false; if (then) then(); popup.update();
     }));
-    step(q('.sp-h1'), '.sp-where', '.sp-h2');
+    step(q('.sp-h1'), '.sp-where', '.sp-h2', () => { s.level = Math.max(s.level || 0, 1); });
     step(q('.sp-h2'), '.sp-exact', '.sp-h3', () => {
+      s.level = Math.max(s.level || 0, 2);
       exactLayer.clearLayers(); dot(s.ex, s.ey, '').addTo(exactLayer);
       popup.setLatLng(ll(s.ex, s.ey));
       map.flyTo(ll(s.ex, s.ey), Math.max(map.getZoom(), 6), { duration: .6 });
     });
-    step(q('.sp-h3'), '.sp-sib', '.sp-h4', () => {
-      if (!sib.length) return;
-      sib.forEach(o => dot(o.ex, o.ey, 'alt').addTo(exactLayer));
-      map.flyToBounds(L.latLngBounds([s, ...sib].map(o => ll(o.ex, o.ey))).pad(0.2), { duration: .6, maxZoom: 6 });
-    });
-    step(q('.sp-h4'), '.sp-what');
+    step(q('.sp-h3'), '.sp-sib', '.sp-h4', () => { s.level = Math.max(s.level || 0, 3); if (sib.length) startFocus(s, sib); });
+    step(q('.sp-h4'), '.sp-what', null, () => { s.level = 4; });
+    // hints already opened earlier for this item stay open
+    if (!done && s.level) {
+      ['.sp-h1', '.sp-h2', '.sp-h3', '.sp-h4'].slice(0, s.level).forEach(sel => q(sel) && q(sel).remove());
+      ['.sp-where', '.sp-exact', '.sp-sib', '.sp-what'].slice(0, s.level).forEach(sel => q(sel) && (q(sel).hidden = false));
+      const nxt = ['.sp-h1', '.sp-h2', '.sp-h3', '.sp-h4'][s.level]; if (nxt && q(nxt)) q(nxt).hidden = false;
+      if (s.level >= 2) { exactLayer.clearLayers(); dot(s.ex, s.ey, '').addTo(exactLayer); }
+      if (s.level >= 3 && sib.length) q('.sp-sib').innerHTML += ' <button class="sp-link">Pokaż je znowu</button>';
+      const link = q('.sp-link'); if (link) link.onclick = () => setTimeout(() => startFocus(s, sib));
+    }
     d.querySelectorAll('.sp-other').forEach(b => b.onclick = () => setTimeout(() => {
       const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
     }));
@@ -237,6 +276,7 @@
   // A tap that misses the small marker still opens the nearest visible one within ~30 screen px.
   // buildings.js asks this first, so a collectible near the finger wins over a building.
   window.gtaCollectTap = latlng => {
+    if (focusOf) return true;          // focus mode: only the big numbers react
     const p = map.latLngToContainerPoint(latlng);
     let best, bd = 30 * 30;
     CATS.forEach(cat => {
