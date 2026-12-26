@@ -69,26 +69,63 @@
         html: done && n >= 14 ? '✓' : '', iconSize: [n, n] });
     };
     const markerOf = new Map();
+    // areas: a small dot per item; the circle is drawn only for the selected one
+    const dotR = () => map.getZoom() < 5 ? 4 : 6;
+    const dotStyle = done => done
+      ? { color: '#fff', weight: 1.5, fillColor: '#16a34a', fillOpacity: 0.9 }
+      : { color: '#0f172a', weight: 1.5, fillColor: cat.colour, fillOpacity: 0.95 };
+    cat.areaStyle = done => done
+      ? { color: '#16a34a', weight: 2, dashArray: '4 4', fillColor: '#16a34a', fillOpacity: 0.08 }
+      : { color: cat.colour, weight: 2, dashArray: null, fillColor: cat.colour, fillOpacity: 0.16 };
+    // zoomed out, nearby dots merge into a bubble with a count
+    const CLUSTER_BELOW = 4.5, CELL = 72;
+    const clusters = L.layerGroup();
     const areaStyle = done => done
       ? { color: '#16a34a', weight: 1.5, dashArray: '4 4', fillColor: '#16a34a', fillOpacity: 0.08 }
       : { color: cat.colour, weight: 1.5, dashArray: null, fillColor: cat.colour, fillOpacity: 0.14 };
     S.forEach(s => {
       const m = cat.area
-        ? L.circle(ll(s.x, s.y), Object.assign({ radius: cat.radius, renderer: areaRenderer, interactive: false }, areaStyle(false)))
+        ? L.circleMarker(ll(s.x, s.y), Object.assign({ radius: dotR(), renderer: areaRenderer, interactive: false }, dotStyle(false)))
         : L.marker(ll(s.x, s.y), { icon: icon(false), keyboard: false, title: s.name, bubblingMouseEvents: false });
       if (!cat.area) m.on('click', () => select(s));
       if (s.approx) s.ring = L.circle(ll(s.x, s.y), { radius: s.approx, renderer: areaRenderer, interactive: false,
         color: cat.colour, weight: 1.5, dashArray: '4 4', fillColor: cat.colour, fillOpacity: 0.1 });
       markerOf.set(s.id, m);
     });
+    cat.visible = s => cat.ui.show && !(cat.ui.hideFound && cat.found.has(s.id));
+    cat.clustered = () => cat.area && map.getZoom() < CLUSTER_BELOW;
+    function buildClusters() {
+      clusters.clearLayers();
+      const cells = new Map();
+      S.forEach(s => {
+        if (!cat.visible(s)) return;
+        const p = map.project(ll(s.x, s.y)), k = Math.floor(p.x / CELL) + ',' + Math.floor(p.y / CELL);
+        (cells.get(k) || cells.set(k, []).get(k)).push(s);
+      });
+      cells.forEach(list => {
+        const n = list.length, x = list.reduce((a, s) => a + s.x, 0) / n, y = list.reduce((a, s) => a + s.y, 0) / n;
+        const left = list.filter(s => !cat.found.has(s.id)).length, size = n === 1 ? 12 : n < 10 ? 24 : n < 50 ? 30 : 36;
+        const m = L.marker(ll(x, y), { keyboard: false, bubblingMouseEvents: false,
+          icon: L.divIcon({ className: 'c-cluster' + (left ? '' : ' done'), html: `<b style="background:${left ? cat.colour : '#16a34a'}">${n > 1 ? n : ''}</b>`, iconSize: [size, size] }) });
+        m.on('click', () => {
+          if (n === 1) return select(list[0], true);
+          map.flyToBounds(L.latLngBounds(list.map(s => ll(s.x, s.y))).pad(0.3), { duration: .6, maxZoom: CLUSTER_BELOW + 0.6 });
+        });
+        clusters.addLayer(m);
+      });
+    }
     cat.refresh = () => {
-      layer.clearLayers();
-      if (cat.ui.show) S.forEach(s => {
+      layer.clearLayers(); clusters.clearLayers();
+      if (cat.ui.show && cat.clustered()) buildClusters();
+      else if (cat.ui.show) S.forEach(s => {
         const done = cat.found.has(s.id);
-        if (done && cat.ui.hideFound) return;
-        const m = markerOf.get(s.id); cat.area ? m.setStyle(areaStyle(done)) : m.setIcon(icon(done)); layer.addLayer(m);
+        if (!cat.visible(s)) return;
+        const m = markerOf.get(s.id);
+        if (cat.area) { m.setStyle(dotStyle(done)); m.setRadius(dotR()); } else m.setIcon(icon(done));
+        layer.addLayer(m);
         if (s.ring) layer.addLayer(s.ring);
       });
+      if (cat.ui.show) { layer.addTo(map); clusters.addTo(map); } else { map.removeLayer(layer); map.removeLayer(clusters); }
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
       q('.c-count').textContent = `${cat.found.size} / ${S.length}`;
       q('.c-bar').style.width = (100 * cat.found.size / S.length) + '%';
@@ -97,6 +134,10 @@
     q('.c-show').onchange = e => { cat.ui.show = e.target.checked; cat.saveUi(); cat.refresh(); };
     q('.c-hide').onchange = e => { cat.ui.hideFound = e.target.checked; cat.saveUi(); cat.refresh(); };
     q('.c-next').onclick = () => nearest(cat);
+    if (cat.area) {
+      let was = cat.clustered(), wasR = dotR();
+      map.on('zoomend', () => { const c = cat.clustered(); if (c || c !== was || dotR() !== wasR) cat.refresh(); was = c; wasR = dotR(); });
+    }
     cat.refresh();
   }
 
@@ -132,8 +173,11 @@
     icon: L.divIcon({ className: 'exact-pin ' + cls, html: '<i></i>', iconSize: cls ? [18, 18] : [26, 26] }) });
   map.on('popupclose', () => exactLayer.clearLayers());
   const siblings = s => s.group ? s.cat.items.filter(o => o !== s && o.group === s.group) : [];
+  const selCircle = L.circle([0, 0], { radius: 1, renderer: areaRenderer, interactive: false });
+  map.on('popupclose', () => map.removeLayer(selCircle));
   function selectArea(s, fly, others, d, done) {
     const cat = s.cat, sib = siblings(s);
+    selCircle.setLatLng(ll(s.x, s.y)).setRadius(cat.radius).setStyle(cat.areaStyle(done)).addTo(map);
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
       <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
       ${partyLine(s)}
@@ -171,7 +215,7 @@
     q('.bp-main').onclick = () => setTimeout(() => toggle(s));
     q('.bp-next').onclick = () => setTimeout(() => nearest(cat, s));
     popup.setLatLng(ll(s.x, s.y)).setContent(d);
-    if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 4), { duration: .6 });
+    if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 5), { duration: .6 });
     popup.openOn(map);
   }
   function toggle(s) {
@@ -195,29 +239,26 @@
     const p = map.latLngToContainerPoint(latlng);
     let best, bd = 30 * 30;
     CATS.forEach(cat => {
-      if (!cat.items || !cat.ui.show || cat.area) return;
+      if (!cat.items || !cat.ui.show || (cat.area && cat.clustered())) return;
       cat.items.forEach(s => {
         if (cat.ui.hideFound && cat.found.has(s.id)) return;
         const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
         if (d < bd) { bd = d; best = s; }
       });
     });
-    if (best) { select(best); return true; }
-    // no marker near: areas under the finger, closest centre first
-    const x = latlng.lng, y = -latlng.lat, hits = [];
+    if (!best) return false;
+    if (!best.cat.area) { select(best); return true; }
+    // other dots right next to it are listed in the popup
+    const near = [];
     CATS.forEach(cat => {
-      if (!cat.items || !cat.area || !cat.ui.show) return;
+      if (!cat.items || !cat.area || !cat.ui.show || cat.clustered()) return;
       cat.items.forEach(s => {
-        if (cat.ui.hideFound && cat.found.has(s.id)) return;
-        const d = (s.x - x) ** 2 + (s.y - y) ** 2;
-        if (d <= cat.radius ** 2) hits.push([d, s]);
+        if (s === best || (cat.ui.hideFound && cat.found.has(s.id))) return;
+        const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
+        if (d < 30 * 30) near.push([d, s]);
       });
     });
-    if (!hits.length) return false;
-    hits.sort((a, b) => a[0] - b[0]);
-    // a building pin right under the finger still wins over a big faint area
-    if (window.gtaBuildingAt && window.gtaBuildingAt(latlng)) return false;
-    select(hits[0][1], false, hits.slice(1).map(h => h[1]));
+    select(best, false, near.sort((a, b) => a[0] - b[0]).map(h => h[1]));
     return true;
   };
   // backup file support (buildings.js writes and reads the file)
