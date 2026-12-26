@@ -6,14 +6,16 @@ Inputs (pass the folders):
            locations.json, l10n-pl.json
   --gtadb  gtadb.org data (CC BY 4.0): search.json, sections.json, roads.json
 
-Each item: [id, cx, cy, name, description, place, where_hint, party, x, y]
+Each item: [id, cx, cy, name, description, place, where_hint, party, x, y, when, group]
   cx, cy  centre moved up to 0.7 x RADIUS from the real spot, on purpose (the real spot is not stored)
   place   neighbourhood, county (gtadb sections)
   where   hint 1: nearest street / landmark, worded so it does not name the thing itself
   party   'D' together, 'SJ' solo as Jason, 'SL' solo as Lucia, '' not stated in the source
-  x, y    the exact spot, shown only after the third hint
+  x, y    the exact spot, shown only after the second hint
+  when    time of day / chapter notes (tools/when.py), shown up front
+  group   items sharing it are the same thing seen elsewhere (tools/groups.py + groups_extra.json)
 """
-import argparse, collections, hashlib, json, math, random, re
+import sys, argparse, collections, hashlib, json, math, random, re
 import numpy as np
 
 RADIUS = 3.5
@@ -86,6 +88,10 @@ def landmark(x, y, text):
 # ---- duo or solo: hand-checked from the descriptions, only where the source says so (tools/party.json)
 # 'D' Jason and Lucia together, 'SJ' solo as Jason, 'SL' solo as Lucia; missing = not stated
 import os
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from when import tag as when_tag
+from groups import norm as group_norm
+EXTRA = {i: k for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_extra.json'))).items() for i in v}
 PARTY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'party.json')))
 
 SRC = ('Open GTA 6 Map (fbritoferreira), CC BY 4.0, https://github.com/fbritoferreira/gta6 - only the %s category, '
@@ -102,8 +108,12 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
         parts = ([f'przy ulicy {s}'] if sd < 1.5 else [f'niedaleko ulicy {s}'] if sd < 5 else []) + ([f'blisko: {lm}'] if lm else [])
         where = 'Szukaj ' + ', '.join(parts) + '.' if parts else 'Szukaj z dala od ulic, w terenie.'
         items.append([i['id'], round(i['x'] + r * math.cos(a), 2), round(i['y'] + r * math.sin(a), 2),
-                      name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], ''), round(i['x'], 2), round(i['y'], 2)])
+                      name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], ''), round(i['x'], 2), round(i['y'], 2),
+                      ' · '.join(when_tag(i.get('description'))), EXTRA.get(i['id']) or group_norm(i['name'])])
+    cnt = collections.Counter(x[11] for x in items)
+    for x in items:
+        if cnt[x[11]] < 2: x[11] = ''
     json.dump({'source': SRC % label, 'radius': RADIUS,
                'note': 'Each circle centre is moved by up to 0.7 x radius from the real spot on purpose; the exact spot (last two fields) is shown only after the third hint.', 'items': items},
               open(f'{args.out}/{out}', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-    print(out, len(items), collections.Counter(x[7] for x in items))
+    print(out, len(items), collections.Counter(x[7] for x in items), 'when', sum(1 for x in items if x[10]), 'grouped', sum(1 for x in items if x[11]))

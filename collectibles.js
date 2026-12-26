@@ -34,7 +34,7 @@
   function setup(cat, data) {
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
-      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], cat }
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], when: a[10] || '', group: a[11] || '', cat }
       : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
@@ -122,43 +122,54 @@
   }
   // Areas don't give the answer away: the name only shows once found or after the second hint.
   const shownName = s => s.cat.found.has(s.id) ? s.name : s.cat.label;
-  const PARTY = { D: '👥 w dwójkę', SJ: '👤 pojedynczo (Jason)', SL: '👤 pojedynczo (Lucia)' };
-  const partyLine = s => `<div class="sp-party">${PARTY[s.party] || '👥/👤 nie wiadomo, czy w dwójkę, czy pojedynczo'}</div>`;
-  // exact spot of an area item, shown after the third hint; one at a time
-  const exactPin = L.marker([0, 0], { interactive: false, keyboard: false, zIndexOffset: 1000,
-    icon: L.divIcon({ className: 'exact-pin', html: '<i></i>', iconSize: [26, 26] }) });
-  const exactAt = s => { exactPin.setLatLng(ll(s.ex, s.ey)).addTo(map); };
-  map.on('popupclose', () => map.removeLayer(exactPin));
+  const PARTY = { D: '👥 w dwójkę', SJ: '👤 pojedynczo (Jason)', SL: '👤 pojedynczo (Lucia)', J: '👤 Jason (sam albo z Lucią)',
+    L: '👤 Lucia (sama albo z Jasonem)', S: '👤 pojedynczo (dowolna postać)' };
+  const partyLine = s => `<div class="sp-party">${PARTY[s.party] || '👥/👤 nie wiadomo, czy w dwójkę, czy pojedynczo'}</div>`
+    + (s.when ? `<div class="sp-party">${esc(s.when)}</div>` : '');
+  // exact spots: the selected item (red) and, after hint 3, its other known places (orange)
+  const exactLayer = L.layerGroup().addTo(map);
+  const dot = (x, y, cls) => L.marker(ll(x, y), { interactive: false, keyboard: false, zIndexOffset: 1000,
+    icon: L.divIcon({ className: 'exact-pin ' + cls, html: '<i></i>', iconSize: cls ? [18, 18] : [26, 26] }) });
+  map.on('popupclose', () => exactLayer.clearLayers());
+  const siblings = s => s.group ? s.cat.items.filter(o => o !== s && o.group === s.group) : [];
   function selectArea(s, fly, others, d, done) {
-    const cat = s.cat;
+    const cat = s.cat, sib = siblings(s);
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
-      <div class="bp-meta">gdzieś w tym kółku · ${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
+      <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
       ${partyLine(s)}
-      ${done ? (s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : '') : `
-      <button class="sp-hint sp-h1">Podpowiedź 1: gdzie szukać</button>
-      <p class="sp-desc sp-where" hidden>${esc(s.where || 'Brak podpowiedzi.')}</p>
-      <button class="sp-hint sp-h2" hidden>Podpowiedź 2: co to jest</button>
+      ${done && s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}
+      <button class="sp-hint sp-h1"${done ? ' hidden' : ''}>Podpowiedź 1: obszar</button>
+      <p class="sp-desc sp-where" hidden>Gdzieś w tym kółku. ${esc(s.where || '')}</p>
+      <button class="sp-hint sp-h2"${done ? '' : ' hidden'}>${done ? '📍 Dokładne miejsce' : 'Podpowiedź 2: dokładne miejsce'}</button>
+      <p class="sp-desc sp-exact" hidden>📍 Czerwona kropka na mapie.</p>
+      <button class="sp-hint sp-h3" hidden>Podpowiedź 3: inne miejsca</button>
+      <p class="sp-desc sp-sib" hidden>${sib.length ? `To samo widziano też w ${sib.length} ${sib.length === 1 ? 'innym miejscu' : 'innych miejscach'}: pomarańczowe kropki na mapie.` : 'Nie ma go w innych miejscach (według danych).'}</p>
+      ${done ? '' : `<button class="sp-hint sp-h4" hidden>Podpowiedź 4: co to jest</button>
       <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}</div>`}
-      ${s.ex != null ? `<button class="sp-hint sp-h3" ${done ? '' : 'hidden'}>${done ? '📍 Pokaż dokładne miejsce' : 'Podpowiedź 3: dokładne miejsce'}</button>` : ''}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
       <button class="bp-next">${cat.nextLabel} →</button>
       ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${esc(shownName(o))}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
-    const reveal = (btn, sel, next) => btn && (btn.onclick = () => setTimeout(() => {
-      btn.remove(); d.querySelector(sel).hidden = false; if (next) d.querySelector(next).hidden = false; popup.update();
+    const q = sel => d.querySelector(sel);
+    const step = (btn, show, next, then) => btn && (btn.onclick = () => setTimeout(() => {
+      btn.remove(); q(show).hidden = false; if (next && q(next)) q(next).hidden = false; if (then) then(); popup.update();
     }));
-    reveal(d.querySelector('.sp-h1'), '.sp-where', '.sp-h2');
-    reveal(d.querySelector('.sp-h2'), '.sp-what', '.sp-h3');
-    const h3 = d.querySelector('.sp-h3');
-    if (h3) h3.onclick = () => setTimeout(() => {
-      h3.remove(); exactAt(s);
-      popup.setLatLng(ll(s.ex, s.ey)); popup.update();
+    step(q('.sp-h1'), '.sp-where', '.sp-h2');
+    step(q('.sp-h2'), '.sp-exact', '.sp-h3', () => {
+      exactLayer.clearLayers(); dot(s.ex, s.ey, '').addTo(exactLayer);
+      popup.setLatLng(ll(s.ex, s.ey));
       map.flyTo(ll(s.ex, s.ey), Math.max(map.getZoom(), 6), { duration: .6 });
     });
+    step(q('.sp-h3'), '.sp-sib', '.sp-h4', () => {
+      if (!sib.length) return;
+      sib.forEach(o => dot(o.ex, o.ey, 'alt').addTo(exactLayer));
+      map.flyToBounds(L.latLngBounds([s, ...sib].map(o => ll(o.ex, o.ey))).pad(0.2), { duration: .6, maxZoom: 6 });
+    });
+    step(q('.sp-h4'), '.sp-what');
     d.querySelectorAll('.sp-other').forEach(b => b.onclick = () => setTimeout(() => {
       const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
     }));
-    d.querySelector('.bp-main').onclick = () => setTimeout(() => toggle(s));
-    d.querySelector('.bp-next').onclick = () => setTimeout(() => nearest(cat, s));
+    q('.bp-main').onclick = () => setTimeout(() => toggle(s));
+    q('.bp-next').onclick = () => setTimeout(() => nearest(cat, s));
     popup.setLatLng(ll(s.x, s.y)).setContent(d);
     if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 4), { duration: .6 });
     popup.openOn(map);
