@@ -38,3 +38,8 @@ Synchronizacja między urządzeniami (sync.js)
 Nazwy dzielnic (labels.js, labels.json)
 - Nazwy i granice dzielnic oraz hrabstw: gtadb.org (sections), CC BY 4.0.
 - Przebudowa: python3 tools/build_labels.py --gtadb <katalog z sections.json> --out labels.json
+
+Bez sklepów i restauracji
+- Z listy budynków pomijane są biznesy (sklepy, restauracje, bary, banki, sklepy z bronią,
+  lombardy itp.): buildings.json → "skip". Wyszukuje je tools/find_shops.py (punkty biznesów
+  z Open GTA 6 Map na obrysach budynków); nazwy w tools/removed_shops.json.

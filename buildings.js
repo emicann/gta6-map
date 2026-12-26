@@ -22,7 +22,8 @@
   let raw;
   try { raw = await (await fetch('buildings.json')).json(); }
   catch (e) { $('sb-status').textContent = 'Nie udało się wczytać listy budynków.'; return; }
-  const B = raw.buildings.map(a => ({ id: a[0], px: a[1], py: a[2], x: a[3], y: a[4], w: a[5], h: a[6], area: a[7], r: a[8] }));
+  const skip = new Set(raw.skip || []);           // businesses: shops, restaurants, bars, banks
+  const B = raw.buildings.filter(a => !skip.has(a[0])).map(a => ({ id: a[0], px: a[1], py: a[2], x: a[3], y: a[4], w: a[5], h: a[6], area: a[7], r: a[8] }));
   const byId = new Map(B.map(b => [b.id, b]));
   const sectorOf = (x, y) => {
     const c = Math.min(GRID.n - 1, Math.max(0, Math.floor((x - GRID.x0) / (GRID.w / GRID.n))));
@@ -338,7 +339,7 @@
 
   function renderSidebar() {
     groupSectors();
-    const n = visited.size, total = B.length, pct = total ? n / total * 100 : 0;
+    const n = B.filter(b => visited.has(b.id)).length, total = B.length, pct = total ? n / total * 100 : 0;
     $('bcount').textContent = `${n} / ${total}`; $('bcount2').textContent = `${n} / ${total}`;
     $('bpct').textContent = `${pct.toFixed(1).replace('.', ',')}%`;
     $('bbar').style.width = pct + '%';
