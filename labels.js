@@ -3,7 +3,7 @@
 (async () => {
   const KEY = 'gta6-labels-v1';
   let on = true; try { on = JSON.parse(localStorage.getItem(KEY) ?? 'true'); } catch (e) {}
-  let data; try { data = await (await fetch('labels.json')).json(); } catch (e) { return; }
+  let data; try { data = await (await fetch('labels.json?v=' + (window.GTA_V || ''))).json(); } catch (e) { return; }
   map.createPane('labels'); const pane = map.getPane('labels'); pane.style.zIndex = 450; pane.style.pointerEvents = 'none';
   const WATER = /ocean|gulf|bay|straits?|sound|lake|river|channel|lagoon|keys? waters/i;
   const ll = (x, y) => L.latLng(-y, x);

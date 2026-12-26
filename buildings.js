@@ -20,7 +20,7 @@
   // ---------- data ----------
   $('bcount').textContent = '…';
   let raw;
-  try { raw = await (await fetch('buildings.json')).json(); }
+  try { raw = await (await fetch('buildings.json?v=' + (window.GTA_V || ''))).json(); }
   catch (e) { $('sb-status').textContent = 'Nie udało się wczytać listy budynków.'; return; }
   const skip = new Set(raw.skip || []);           // businesses: shops, restaurants, bars, banks
   const B = raw.buildings.filter(a => !skip.has(a[0])).map(a => ({ id: a[0], px: a[1], py: a[2], x: a[3], y: a[4], w: a[5], h: a[6], area: a[7], r: a[8] }));

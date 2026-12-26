@@ -268,7 +268,7 @@
   };
 
   for (const cat of CATS) {
-    try { setup(cat, await (await fetch(cat.file)).json()); }
+    try { setup(cat, await (await fetch(cat.file + '?v=' + (window.GTA_V || ''))).json()); }
     catch (e) { const p = document.createElement('div'); p.className = 'controls'; p.textContent = cat.title + ': nie udało się wczytać'; box.appendChild(p); }
   }
   map.attributionControl.addAttribution('Znajdźki: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>');
