@@ -41,6 +41,11 @@
     cat.found = new Set(load(cat.store, []).filter(id => ids.has(id)));
     cat.ui = Object.assign({ show: true, hideFound: false }, load(cat.uiStore, {}));
     cat.save = () => { try { localStorage.setItem(cat.store, JSON.stringify([...cat.found])); } catch (e) { toast('Nie udało się zapisać'); } };
+    // "Nie ma tu tego": places checked and found empty (areas only)
+    cat.missStore = cat.store.replace('-found-', '-miss-');
+    cat.miss = new Set(cat.area ? load(cat.missStore, []).filter(id => ids.has(id)) : []);
+    cat.saveMiss = () => { try { localStorage.setItem(cat.missStore, JSON.stringify([...cat.miss])); } catch (e) { toast('Nie udało się zapisać'); } };
+    cat.gone = id => cat.found.has(id) || cat.miss.has(id);
     cat.saveUi = () => { try { localStorage.setItem(cat.uiStore, JSON.stringify(cat.ui)); } catch (e) {} };
     cat.merge = list => { const n = cat.found.size; (list || []).forEach(id => ids.has(id) && cat.found.add(id)); cat.save(); cat.refresh(); return cat.found.size - n; };
 
@@ -55,7 +60,7 @@
       <div class="bar"><i class="c-bar" style="background:${cat.colour}"></i></div>
       ${cat.gameTotal && cat.gameTotal > S.length ? `<small class="c-note">Na mapie ${S.length} z ${cat.gameTotal} w grze: reszty nie ma jeszcze w otwartych danych.</small>` : ''}
       <div class="checks">
-        <label><input type="checkbox" class="c-hide"> Ukryj ${cat.doneMeta.replace(/y$/, 'e')}</label>
+        <label><input type="checkbox" class="c-hide"> Ukryj ${cat.doneMeta.replace(/y$/, 'e')}${cat.area ? ' i puste' : ''}</label>${cat.area ? '<p class="hint c-miss"></p>' : ''}
       </div>
       <button class="primary c-next" style="background:${cat.colour}">${cat.nextLabel}</button></div></div>`;
     box.appendChild(sec);
@@ -71,7 +76,9 @@
     const markerOf = new Map();
     // areas: a small dot per item; the circle is drawn only for the selected one
     const dotR = () => map.getZoom() < 5 ? 4 : 6;
-    const dotStyle = done => done
+    const dotStyle = (done, miss) => miss
+      ? { color: '#0f172a', weight: 1.5, fillColor: '#64748b', fillOpacity: 0.55 }
+      : done
       ? { color: '#fff', weight: 1.5, fillColor: '#16a34a', fillOpacity: 0.9 }
       : { color: '#0f172a', weight: 1.5, fillColor: cat.colour, fillOpacity: 0.95 };
     cat.areaStyle = done => done
@@ -92,7 +99,7 @@
         color: cat.colour, weight: 1.5, dashArray: '4 4', fillColor: cat.colour, fillOpacity: 0.1 });
       markerOf.set(s.id, m);
     });
-    cat.visible = s => cat.ui.show && !(cat.ui.hideFound && cat.found.has(s.id));
+    cat.visible = s => cat.ui.show && !(cat.ui.hideFound && cat.gone(s.id));
     cat.clustered = () => cat.area && map.getZoom() < CLUSTER_BELOW;
     function buildClusters() {
       clusters.clearLayers();
@@ -104,7 +111,7 @@
       });
       cells.forEach(list => {
         const n = list.length, x = list.reduce((a, s) => a + s.x, 0) / n, y = list.reduce((a, s) => a + s.y, 0) / n;
-        const left = list.filter(s => !cat.found.has(s.id)).length, size = n === 1 ? 12 : n < 10 ? 24 : n < 50 ? 30 : 36;
+        const left = list.filter(s => !cat.gone(s.id)).length, size = n === 1 ? 12 : n < 10 ? 24 : n < 50 ? 30 : 36;
         const m = L.marker(ll(x, y), { keyboard: false, bubblingMouseEvents: false,
           icon: L.divIcon({ className: 'c-cluster' + (left ? '' : ' done'), html: `<b style="background:${left ? cat.colour : '#16a34a'}">${n > 1 ? n : ''}</b>`, iconSize: [size, size] }) });
         m.on('click', () => {
@@ -121,13 +128,14 @@
         const done = cat.found.has(s.id);
         if (!cat.visible(s)) return;
         const m = markerOf.get(s.id);
-        if (cat.area) { m.setStyle(dotStyle(done)); m.setRadius(dotR()); } else m.setIcon(icon(done));
+        if (cat.area) { m.setStyle(dotStyle(done, cat.miss.has(s.id))); m.setRadius(dotR()); } else m.setIcon(icon(done));
         layer.addLayer(m);
         if (s.ring) layer.addLayer(s.ring);
       });
       if (cat.ui.show) { layer.addTo(map); clusters.addTo(map); } else { map.removeLayer(layer); map.removeLayer(clusters); }
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
       q('.c-count').textContent = `${cat.found.size} / ${S.length}`;
+      if (q('.c-miss')) q('.c-miss').textContent = cat.miss.size ? `🚫 ${cat.miss.size} sprawdzonych miejsc bez niczego (szare kropki)` : '';
       q('.c-bar').style.width = (100 * cat.found.size / S.length) + '%';
       q('.c-show').checked = cat.ui.show; sec.classList.toggle('off', !cat.ui.show); q('.c-hide').checked = cat.ui.hideFound;
     };
@@ -188,7 +196,7 @@
     const all = [s, ...sib];
     all.forEach((o, i) => {
       const m = L.marker(ll(o.ex, o.ey), { pane: 'focus', keyboard: false, bubblingMouseEvents: false,
-        icon: L.divIcon({ className: 'focus-pin' + (i ? '' : ' here') + (o.cat.found.has(o.id) ? ' done' : ''),
+        icon: L.divIcon({ className: 'focus-pin' + (i ? '' : ' here') + (o.cat.found.has(o.id) ? ' done' : o.cat.miss.has(o.id) ? ' miss' : ''),
           html: `<b>${i + 1}</b>`, iconSize: [40, 40] }) });
       m.on('click', () => map.flyTo(ll(o.ex, o.ey), Math.max(map.getZoom(), 6.5), { duration: .6 }));
       focusLayer.addLayer(m);
@@ -209,10 +217,11 @@
   const selCircle = L.circle([0, 0], { radius: 1, renderer: areaRenderer, interactive: false });
   map.on('popupclose', () => map.removeLayer(selCircle));
   function selectArea(s, fly, others, d, done) {
+    const miss = s.cat.miss.has(s.id);
     const cat = s.cat, sib = siblings(s);
     selCircle.setLatLng(ll(s.x, s.y)).setRadius(cat.radius).setStyle(cat.areaStyle(done)).addTo(map);
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
-      <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : cat.notDone}</div>
+      <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : miss ? '🚫 sprawdzone, nic tu nie było' : cat.notDone}</div>
       ${partyLine(s)}
       ${done && s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}
       ${done && s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}
@@ -225,6 +234,7 @@
       ${done ? '' : `<button class="sp-hint sp-h4" hidden>Podpowiedź 4: co to jest</button>
       <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}${s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}</div>`}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
+      ${done ? '' : `<button class="sp-miss${miss ? ' on' : ''}">${miss ? '↩ Jednak może tu być (cofnij „nie ma”)' : '🚫 Nie ma tu tego'}</button>`}
       <button class="bp-next">${cat.nextLabel} →</button>
       ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${esc(shownName(o))}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
     const q = sel => d.querySelector(sel);
@@ -253,14 +263,25 @@
       const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
     }));
     q('.bp-main').onclick = () => setTimeout(() => toggle(s));
+    if (q('.sp-miss')) q('.sp-miss').onclick = () => setTimeout(() => toggleMiss(s));
     q('.bp-next').onclick = () => setTimeout(() => nearest(cat, s));
     popup.setLatLng(ll(s.x, s.y)).setContent(d);
     if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 5), { duration: .6 });
     popup.openOn(map);
   }
+  function toggleMiss(s) {
+    const cat = s.cat, was = cat.miss.has(s.id);
+    was ? cat.miss.delete(s.id) : cat.miss.add(s.id);
+    cat.saveMiss(); cat.refresh();
+    if (focusOf) startFocus(focusOf, siblings(focusOf));   // keep the big numbers up to date
+    else select(s);
+    toast(was ? 'Cofnięte: może tu być' : '🚫 Zapisane: tu nic nie było',
+      { label: 'Cofnij', run() { was ? cat.miss.add(s.id) : cat.miss.delete(s.id); cat.saveMiss(); cat.refresh(); map.closePopup(); } });
+  }
   function toggle(s) {
     const cat = s.cat, was = cat.found.has(s.id);
     was ? cat.found.delete(s.id) : cat.found.add(s.id);
+    if (!was && cat.miss.delete(s.id)) cat.saveMiss();
     cat.save(); cat.refresh(); select(s);
     toast(was ? 'Odznaczony' : `${cat.done} ✓ (${cat.found.size}/${cat.items.length})`,
       { label: 'Cofnij', run() { was ? cat.found.add(s.id) : cat.found.delete(s.id); cat.save(); cat.refresh(); map.closePopup(); } });
@@ -268,7 +289,7 @@
   function nearest(cat, from) {
     const c = from ? { x: from.x, y: from.y } : (p => ({ x: p.lng, y: -p.lat }))(map.getCenter());
     let best, bd = Infinity;
-    cat.items.forEach(s => { if (s === from || cat.found.has(s.id)) return; const d = (s.x - c.x) ** 2 + (s.y - c.y) ** 2; if (d < bd) { bd = d; best = s; } });
+    cat.items.forEach(s => { if (s === from || cat.gone(s.id)) return; const d = (s.x - c.x) ** 2 + (s.y - c.y) ** 2; if (d < bd) { bd = d; best = s; } });
     if (best) { if (!cat.ui.show) { cat.ui.show = true; cat.saveUi(); cat.refresh(); } select(best, true); }
     else toast(cat.allDone);
   }
@@ -282,7 +303,7 @@
     CATS.forEach(cat => {
       if (!cat.items || !cat.ui.show || (cat.area && cat.clustered())) return;
       cat.items.forEach(s => {
-        if (cat.ui.hideFound && cat.found.has(s.id)) return;
+        if (cat.ui.hideFound && cat.gone(s.id)) return;
         const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
         if (d < bd) { bd = d; best = s; }
       });
@@ -294,7 +315,7 @@
     CATS.forEach(cat => {
       if (!cat.items || !cat.area || !cat.ui.show || cat.clustered()) return;
       cat.items.forEach(s => {
-        if (s === best || (cat.ui.hideFound && cat.found.has(s.id))) return;
+        if (s === best || (cat.ui.hideFound && cat.gone(s.id))) return;
         const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
         if (d < 30 * 30) near.push([d, s]);
       });
