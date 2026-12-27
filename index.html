@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>window.GTA_V='202612262117';</script>
+<script>window.GTA_V='202612271636';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -186,6 +186,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .focus-bar button { font: inherit; font-weight: 600; border: 0; border-radius: 7px; padding: 7px 12px; min-height: 36px; background: #334155; color: #fff; cursor: pointer; }
 .focus-bar .fb-x { margin-left: auto; background: #5b1a1a; }
 .sp-link { font: inherit; background: none; border: 0; color: var(--gold); text-decoration: underline; padding: 0; cursor: pointer; }
+.save-pop { position: fixed; z-index: 2100; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(340px, calc(100vw - 32px));
+  background: #121821; color: #fff; border: 2px solid var(--gold); border-radius: 14px; padding: 18px; box-shadow: 0 10px 40px rgba(0,0,0,.6);
+  display: grid; grid-template-columns: auto 1fr; gap: 12px 14px; align-items: center; }
+.save-pop[hidden] { display: none; }
+.sv-icon { font-size: 40px; }
+.sv-text b { display: block; font-size: 20px; }
+.sv-sub { color: var(--muted); font-size: 14px; }
+.sv-btns { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sv-btns button, .sv-now { font: inherit; font-weight: 600; border: 0; border-radius: 8px; padding: 11px; min-height: 44px; cursor: pointer; }
+.sv-ok { background: var(--gold); color: #222; }
+.sv-later { background: #334155; color: #fff; }
+.sv-now { background: #263142; color: var(--ink); font-size: 14px; }
 </style>
 </head>
 <body class="preload">
@@ -222,6 +234,20 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   </section>
   <div id="collect"></div>
   <div id="sb-status"></div>
+  <section class="fold closed" data-fold="save">
+  <div class="fold-head">
+    <input type="checkbox" class="fold-show" aria-label="Przypominaj o zapisie gry">
+    <button class="fold-btn" aria-expanded="false"><span>💾 Przypomnienie: zapisz grę</span><b></b><i class="chev">▾</i></button>
+  </div>
+  <div class="fold-body"><div class="controls">
+    <div class="seg sv-seg" role="group" aria-label="Jak często">
+      <button class="sv-opt" data-m="0">Wyłącz</button><button class="sv-opt" data-m="40">co 40 min</button><button class="sv-opt" data-m="60">co godzinę</button>
+    </div>
+    <p class="hint sv-next"></p>
+    <button class="sv-now more-btns-like">Właśnie zapisałam: licz od teraz</button>
+    <p class="hint">Działa, kiedy mapa jest otwarta. Jeśli Safari jest w tle albo telefon zablokowany, przypomnienie pokaże się po powrocie do mapy.</p>
+  </div></div>
+  </section>
   <section class="fold closed" data-fold="labels">
   <div class="fold-head">
     <input type="checkbox" class="fold-show" id="lshow" checked aria-label="Pokaż nazwy dzielnic">
@@ -332,10 +358,11 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
-<script src="sync.js?v=202612262117"></script>
-<script src="buildings.js?v=202612262117"></script>
-<script src="collectibles.js?v=202612262117"></script>
-<script src="labels.js?v=202612262117"></script>
+<script src="sync.js?v=202612271636"></script>
+<script src="buildings.js?v=202612271636"></script>
+<script src="collectibles.js?v=202612271636"></script>
+<script src="savereminder.js?v=202612271636"></script>
+<script src="labels.js?v=202612271636"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {

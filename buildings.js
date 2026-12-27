@@ -349,7 +349,7 @@
         <span class="s-name">${s}</span><span class="s-bar"><i style="width:${p}%"></i></span>
         <span class="s-num">${d}/${list.length}</span></button></li>`;
     }).join('');
-    document.querySelectorAll('.seg button').forEach(x => x.classList.toggle('on', x.dataset.f === ui.filter));
+    document.querySelectorAll('.seg button[data-f]').forEach(x => x.classList.toggle('on', x.dataset.f === ui.filter));
     $('tpins').checked = ui.pins; $('tgrid').checked = ui.grid; $('gshow').checked = ui.grid;
     $('bshow').checked = ui.show; $('bshow').closest('.fold').classList.toggle('off', !ui.show);
     $('sidebar').classList.toggle('open', ui.open);
@@ -362,7 +362,7 @@
     map.flyToBounds(L.latLngBounds(ll(x0, y0 + GRID.h / GRID.n), ll(x0 + GRID.w / GRID.n, y0)), { duration: .6 });
     if (innerWidth <= 700) { ui.open = false; saveUi(); renderSidebar(); }
   };
-  document.querySelectorAll('.seg button').forEach(btn => btn.onclick = () => { ui.filter = btn.dataset.f; saveUi(); refreshLayers(); renderSidebar(); map.closePopup(); });
+  document.querySelectorAll('.seg button[data-f]').forEach(btn => btn.onclick = () => { ui.filter = btn.dataset.f; saveUi(); refreshLayers(); renderSidebar(); map.closePopup(); });
   $('tpins').onchange = e => { ui.pins = e.target.checked; saveUi(); refreshLayers(); };
   $('tgrid').onchange = $('gshow').onchange = e => { ui.grid = e.target.checked; saveUi(); renderSidebar(); ui.grid ? gridLayer.addTo(map) : map.removeLayer(gridLayer); };
   $('bshow').onchange = e => { ui.show = e.target.checked; saveUi(); refreshLayers(); renderSidebar(); map.closePopup(); };
