@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>window.GTA_V='202612301920';</script>
+<script>window.GTA_V='202612301926';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -213,6 +213,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .rt-bar button { flex: none; }
 .rt-next { background: #ca8a04; }
 .rt-clear { font: inherit; font-size: 14px; width: 100%; margin-top: 8px; padding: 9px; border-radius: 8px; border: 1px solid #5b1a1a; background: none; color: #fca5a5; cursor: pointer; }
+.rt-paste { font: inherit; font-size: 14px; width: 100%; margin-top: 8px; padding: 9px; border-radius: 8px; border: 1px dashed #475569; background: none; color: var(--ink); cursor: pointer; }
 .rt-list ol { margin: 6px 0 0; padding-left: 26px; max-height: 40vh; overflow: auto; font-size: 14px; }
 .rt-list li button { font: inherit; background: none; border: 0; color: var(--ink); text-align: left; padding: 5px 0; cursor: pointer; display: flex; gap: 8px; align-items: center; }
 .rt-list li button i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
@@ -306,6 +307,7 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
     <button class="primary rt-next" data-next hidden>▶ Następny przystanek</button>
     <div class="rt-list"></div>
     <button class="rt-clear" hidden>Usuń trasę</button>
+    <button class="rt-paste">🔗 Wklej link trasy</button>
   </div></div>
   </section>
   <div id="sb-status"></div>
@@ -425,6 +427,8 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
   const render = () => { const n = window.gtaPlaceAt ? window.gtaPlaceAt(map.getCenter()) : ''; info._d.innerHTML = `Zoom <b>${map.getZoom().toFixed(1)}</b>${n ? ' · ' + n : ''}`; };
   map.on('zoomend moveend', render); render();
 
+  // a shared route link (#trasa=…) is kept before the view below starts writing the hash
+  window.gtaStartHash = location.hash;
   // Keep view in the URL hash so a refresh returns to the same spot: #zoom/x/y
   const m = location.hash.match(/^#([\d.]+)\/(-?\d+)\/(-?\d+)/);
   if (m) map.setView([-m[3], +m[2]], +m[1], { animate: false });
@@ -433,13 +437,13 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
-<script src="profiles.js?v=202612301920"></script>
-<script src="sync.js?v=202612301920"></script>
-<script src="buildings.js?v=202612301920"></script>
-<script src="collectibles.js?v=202612301920"></script>
-<script src="savereminder.js?v=202612301920"></script>
-<script src="route.js?v=202612301920"></script>
-<script src="labels.js?v=202612301920"></script>
+<script src="profiles.js?v=202612301926"></script>
+<script src="sync.js?v=202612301926"></script>
+<script src="buildings.js?v=202612301926"></script>
+<script src="collectibles.js?v=202612301926"></script>
+<script src="savereminder.js?v=202612301926"></script>
+<script src="route.js?v=202612301926"></script>
+<script src="labels.js?v=202612301926"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {

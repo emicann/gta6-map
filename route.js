@@ -420,6 +420,12 @@
   q('.rt-go').onclick = () => plan();
   q('.rt-next').onclick = () => next(1);
   q('.rt-clear').onclick = () => { st.stops = []; save(); draw(); render(); };
+  // links open in Safari, not in the home-screen app: paste them here instead
+  q('.rt-paste').onclick = () => {
+    const t = (prompt('Wklej link trasy (z #trasa=…):') || '').trim(); if (!t) return;
+    const i = t.indexOf('#'); if (i < 0 || !/trasa=/.test(t)) return toast('To nie jest link do trasy');
+    linkRoute(t.slice(i));
+  };
   q('.fold-show').onchange = e => { st.show = e.target.checked; save(); draw(); render(); };
   // found/unfound changes: refresh the ticks
   map.on('popupclose', () => setTimeout(() => { if (st.stops.length) { draw(); render(); } }, 50));
@@ -433,14 +439,27 @@
     render(); draw(false);
     // a route saved before street routing (or when it failed) is recalculated along the roads
     if (st.stops.length && (stale || !(st.path && st.path.legs)) && placeXY(st.from)) plan(true);
-    // a shared link: #trasa=<category>:<id>,<id>;<category>:<id>…&nazwa=<title>
-    const h = new URLSearchParams(location.hash.slice(1));
-    if (h.get('trasa')) {
-      const list = h.get('trasa').split(';').flatMap(part => { const [key, ids] = part.split(':'); return (ids || '').split(',').filter(Boolean).map(id => ({ key, id })); })
-        .filter(o => window.gtaCollect.item(o.key, o.id));
-      history.replaceState(null, '', location.pathname + location.search);
-      if (list.length) setTimeout(() => window.gtaRouteThrough(list, h.get('nazwa') || ''), 400);
-    }
+    started = true;
+    linkRoute(window.gtaStartHash || location.hash);
+  }
+  // the link opened while the page is already open only changes the hash (maybe before the data is in)
+  let started = false;
+  window.addEventListener('hashchange', () => {
+    if (!/trasa=/.test(location.hash)) return;
+    if (started) linkRoute(location.hash); else window.gtaStartHash = location.hash;
+  });
+  // a shared link: #trasa=<category>:<id>,<id>;<category>:<id>…&nazwa=<title>
+  // short ids in links: events:37 = random-event-037, eggs:5 = easter-egg-005
+  const short = (key, id) => /^\d+$/.test(id) ? ({ events: 'random-event-', eggs: 'easter-egg-' }[key] || '') + id.padStart(3, '0') : id;
+  function linkRoute(hash) {
+    const h = new URLSearchParams(String(hash || '').replace(/^#/, ''));
+    if (!h.get('trasa')) return;
+    window.gtaStartHash = '';
+    const list = h.get('trasa').split(';').flatMap(part => { const [key, ids] = part.split(':'); return (ids || '').split(',').filter(Boolean).map(id => ({ key: key.trim(), id: short(key.trim(), id.trim()) })); })
+      .filter(o => window.gtaCollect.item(o.key, o.id));
+    history.replaceState(null, '', location.pathname + location.search);
+    if (list.length) setTimeout(() => window.gtaRouteThrough(list, h.get('nazwa') || ''), 400);
+    else toast('Ten link do trasy nie pasuje do danych mapy');
   }
   fetch('labels.json?v=' + (window.GTA_V || '')).then(r => r.json()).then(L => {
     hoods = L.hoods.filter(h => !WATER.test(h[0])).sort((a, b) => a[0].localeCompare(b[0]));
