@@ -66,6 +66,9 @@
     const comp = new Int32Array(n).fill(-1), und = Array.from({ length: n }, () => []);
     g.edges.forEach(([a, b]) => { und[a].push(b); und[b].push(a); });
     for (let s = 0, k = 0; s < n; s++) if (comp[s] < 0) { const q = [s]; comp[s] = k; while (q.length) { const u = q.pop(); for (const v of und[u]) if (comp[v] < 0) { comp[v] = k; q.push(v); } } k++; }
+    // the main network: small cut-off fragments (trails, private yards) are never used for snapping
+    const sizes = new Map(); comp.forEach(c => sizes.set(c, (sizes.get(c) || 0) + 1));
+    const main = [...sizes].sort((x, y) => y[1] - x[1])[0][0];
     const CELL = 4, grid = new Map();
     g.nodes.forEach(([x, y], i) => { const k = Math.floor(x / CELL) + ',' + Math.floor(y / CELL); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
     function snap(p, onComp) {
@@ -110,7 +113,7 @@
       return out.reverse();
     }
     map.attributionControl.addAttribution('Drogi do trasy: gtadb.org, CC BY 4.0');
-    return (R = { g, comp, snap, dijkstra, shape });
+    return (R = { g, comp, main, snap, dijkstra, shape });
   }
 
   // order the stops by driving cost; ends fixed; cost matrix may be asymmetric (one-way streets)
@@ -132,8 +135,7 @@
   }
   async function roadPlan(a, b, pts) {
     const r = await roads();
-    const sa = r.snap(a); if (sa < 0) return null;
-    const comp = r.comp[sa];
+    const comp = r.main, sa = r.snap(a, comp); if (sa < 0) return null;
     const all = [a, ...pts, b], sn = all.map((p, i) => i ? r.snap(p, comp) : sa);
     const trees = sn.map(v => r.dijkstra(v));
     const k = all.length, M = all.map((p, i) => all.map((q, j) => i === j ? 0 : (isFinite(trees[i].dist[sn[j]]) ? trees[i].dist[sn[j]] : 1e9)));
@@ -146,7 +148,7 @@
     return { stops: ord.slice(1, -1).map(i => all[i]), path: path.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]), km: len * 32 / 1000 };
   }
 
-  async function plan() {
+  async function plan(quiet) {
     const a = placeXY(st.from), b = placeXY(st.to) || a;
     if (!a) return toast('Wybierz, skąd jedziesz');
     if (!st.cats.length) return toast('Zaznacz, czego szukać');
@@ -159,14 +161,16 @@
       pts.sort((p, q) => segDist(p, a, b) - segDist(q, a, b)); cut = pts.length - MAX_STOPS; pts = pts.slice(0, MAX_STOPS);
     }
     const btn = q('.rt-go'); btn.disabled = true; btn.textContent = 'Liczę trasę po ulicach…';
-    toast('Liczę trasę po ulicach…');
+    if (!quiet) toast('Liczę trasę po ulicach…');
     let res = null;
     try { res = pts.length ? await roadPlan(a, b, pts) : null; } catch (e) { console.error(e); }
     btn.disabled = false; btn.textContent = 'Wyznacz trasę';
     const keep = p => ({ key: p.key, id: p.id, x: p.x, y: p.y, name: p.name });
     if (res) { st.stops = res.stops.map(keep); st.path = res.path; st.km = res.km; }
-    else { st.stops = order(a, b, pts).map(keep); st.path = null; st.km = 0; }
-    save(); draw(true); render();
+    else { st.stops = order(a, b, pts).map(keep); st.path = null; st.km = 0;
+      if (pts.length) toast('Nie udało się policzyć trasy po ulicach, pokazuję linię prostą. Spróbuj odświeżyć stronę.'); }
+    save(); draw(!quiet); render();
+    if (quiet) return;
     if (!st.stops.length) toast('Nic nie zostało po drodze. Spróbuj szerzej albo zaznacz więcej kategorii.');
     else if (cut) toast(`Za dużo naraz: wzięłam ${MAX_STOPS} najbliżej drogi, ${cut} pominęłam. Zawęź trasę albo kategorie.`);
   }
@@ -273,6 +277,8 @@
     q('.rt-cats').innerHTML = cats.map(c => `<label><input type="checkbox" class="rt-cat" value="${c.key}"> ${esc(c.title)}</label>`).join('');
     sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
     render(); draw(false);
+    // a route saved before street routing (or when it failed) is recalculated along the roads
+    if (st.stops.length && !st.path && placeXY(st.from)) plan(true);
   }
   fetch('labels.json?v=' + (window.GTA_V || '')).then(r => r.json()).then(L => {
     hoods = L.hoods.filter(h => !WATER.test(h[0])).sort((a, b) => a[0].localeCompare(b[0]));
