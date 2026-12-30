@@ -218,12 +218,14 @@
     focusLayer.addTo(map);
     map.getContainer().classList.add('focus');
     bar.innerHTML = `<span>🔎 ${out ? `Zostało <b>${all.length}</b> ${all.length === 1 ? 'miejsce' : 'miejsc'} do sprawdzenia (${out} odrzuconych).` : `To samo w <b>${all.length}</b> miejscach.`} Dotknij numeru, żeby przybliżyć.</span>
-      <button class="fb-all">Wszystkie</button><button class="fb-desc">Opis</button><button class="fb-x" aria-label="Zakończ">✕</button>`;
+      <button class="fb-all">Wszystkie</button>${window.gtaRouteThrough && all.length > 1 ? '<button class="fb-route">🧭 Trasa</button>' : ''}<button class="fb-desc">Opis</button><button class="fb-x" aria-label="Zakończ">✕</button>`;
     bar.hidden = false;
     // keep the numbers clear of the bar on top and the toast at the bottom
     const fit = () => map.flyToBounds(L.latLngBounds(all.map(o => ll(o.ex, o.ey))), { duration: .6, maxZoom: 5,
       paddingTopLeft: [40, (bar.offsetHeight || 80) + 40], paddingBottomRight: [40, 110] });
     bar.querySelector('.fb-all').onclick = fit;
+    const fr = bar.querySelector('.fb-route');
+    if (fr) fr.onclick = () => { const list = all.map(o => ({ key: o.cat.key, id: o.id })); endFocus(); window.gtaRouteThrough(list, 'wybrane miejsca'); };
     bar.querySelector('.fb-desc').onclick = () => { const t = focusOf; endFocus(); if (t) select(t, false); };
     bar.querySelector('.fb-x').onclick = endFocus;
     fit();
@@ -351,6 +353,8 @@
     open: (key, id) => { const c = CATS.find(c => c.key === key), s = c && c.items.find(s => s.id === id); if (s) select(s, true); },
     left: keys => CATS.filter(c => c.items && c.gone && keys.includes(c.key)).flatMap(c => c.items.filter(s => !c.gone(s.id))
       .map(s => ({ key: c.key, id: s.id, x: s.x, y: s.y, name: c.area ? (c.label || c.title) : s.name }))),
+    item: (key, id) => { const c = CATS.find(c => c.key === key), s = c && c.items && c.items.find(s => s.id === id);
+      return s ? { key, id, x: s.x, y: s.y, name: c.area ? (c.label || c.title) : s.name, miss: !!(c.miss && c.miss.has(id)) } : null; },
     isGone: (key, id) => { const c = CATS.find(c => c.key === key); return !!(c && c.gone && c.gone(id)); },
   };
 

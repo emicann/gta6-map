@@ -218,14 +218,15 @@
     }
     return path;
   }
-  async function roadPlan(a, b, pts) {
+  async function roadPlan(a, b, pts, open) {
     const r = await roads();
     const all = [a, ...pts, b], locs = all.map(p => r.snapEdge(p));
     if (locs.some(l => !l)) return null;
     const trees = locs.map(l => r.fromLoc(l));
     const k = all.length, M = all.map((p, i) => all.map((q, j) => { if (i === j) return 0; const c = r.to(trees[i], locs[j])[0]; return isFinite(c) ? c : 1e9; }));
+    if (open) M.forEach(row => { row[k - 1] = 0; });     // no fixed end: finish at whichever stop comes last
     const ord = orderBy(M, k), legs = [];
-    for (let t = 1; t < ord.length; t++) {
+    for (let t = 1; t < ord.length - (open ? 1 : 0); t++) {
       const i = ord[t - 1], j = ord[t];
       legs.push(r.legPts(trees[i], locs[j]).map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]));
     }
@@ -235,19 +236,24 @@
   async function plan(quiet) {
     const a = placeXY(st.from), b = placeXY(st.to) || a;
     if (!a) return toast('Wybierz, skąd jedziesz');
+    let pts, cut = 0;
+    if (st.only && st.only.length) {
+      // a route through chosen places only (a link or the 🧭 button of the big numbers)
+      pts = st.only.map(o => window.gtaCollect.item(o.key, o.id)).filter(p => p && !p.miss).map(({ miss, ...p }) => p);
+    } else {
     if (!st.cats.length) return toast('Zaznacz, czego szukać');
     const w = WIDTH[st.width] || 10;
-    let pts = window.gtaCollect.left(st.cats.filter(k => k !== 'buildings'));
+    pts = window.gtaCollect.left(st.cats.filter(k => k !== 'buildings'));
     if (st.cats.includes('buildings') && window.gtaBuildingsLeft) pts = pts.concat(window.gtaBuildingsLeft());
     pts = pts.filter(p => (d(a, b) < 1 ? d(p, a) : segDist(p, a, b)) <= w);
-    let cut = 0;
+    }
     if (pts.length > MAX_STOPS) {           // keep the ones closest to the way
       pts.sort((p, q) => segDist(p, a, b) - segDist(q, a, b)); cut = pts.length - MAX_STOPS; pts = pts.slice(0, MAX_STOPS);
     }
     const btn = q('.rt-go'); btn.disabled = true; btn.textContent = 'Liczę trasę po ulicach…';
     if (!quiet) toast('Liczę trasę po ulicach…');
     let res = null;
-    try { res = pts.length ? await roadPlan(a, b, pts) : null; } catch (e) { console.error(e); }
+    try { res = pts.length ? await roadPlan(a, b, pts, !!(st.only && st.only.length && !placeXY(st.to))) : null; } catch (e) { console.error(e); }
     btn.disabled = false; btn.textContent = 'Wyznacz trasę';
     const keep = p => ({ key: p.key, id: p.id, x: p.x, y: p.y, name: p.name });
     cur = -1;
@@ -343,8 +349,9 @@
     sec.querySelectorAll('.rt-cat').forEach(c => c.checked = st.cats.includes(c.value));
     const left = st.stops.filter(s => !gone(s)).length;
     q('.fold-btn b').textContent = st.stops.length ? `${left} / ${st.stops.length}` : '';
-    q('.rt-list').innerHTML = st.stops.length ? `<p class="hint">${left ? `Zostało ${left} z ${st.stops.length} przystanków.` : 'Wszystko zaliczone! 🎉'} ${st.path ? 'Trasa po ulicach, z uwzględnieniem jednokierunkowych. Ostatni kawałek do znajdźki bywa pieszo albo przez podwórko.' : 'Linia jest prosta, nie po drogach.'}</p>` +
-      `<ol>${st.stops.map((s, i) => `<li class="${gone(s) ? 'done' : ''}"><button data-i="${i}" data-next><i style="background:${colourOf(s.key)}"></i>${esc(s.name)}</button></li>`).join('')}</ol>` : '';
+    q('.rt-list').innerHTML = (st.only && st.only.length ? `<p class="hint">🧭 Trasa tylko przez ${esc(st.onlyTitle || 'wybrane miejsca')} (${st.only.length}). <button class="sp-link rt-only-x">Wróć do trasy po kategoriach</button></p>` : '') + (st.stops.length ? `<p class="hint">${left ? `Zostało ${left} z ${st.stops.length} przystanków.` : 'Wszystko zaliczone! 🎉'} ${st.path ? 'Trasa po ulicach, z uwzględnieniem jednokierunkowych. Ostatni kawałek do znajdźki bywa pieszo albo przez podwórko.' : 'Linia jest prosta, nie po drogach.'}</p>` +
+      `<ol>${st.stops.map((s, i) => `<li class="${gone(s) ? 'done' : ''}"><button data-i="${i}" data-next><i style="background:${colourOf(s.key)}"></i>${esc(s.name)}</button></li>`).join('')}</ol>` : '');
+    const ox = q('.rt-only-x'); if (ox) ox.onclick = () => { st.only = null; st.onlyTitle = ''; st.stops = []; st.path = null; save(); draw(); render(); };
     q('.rt-next').hidden = q('.rt-clear').hidden = !st.stops.length;
     q('.rt-list').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
     floatBar();
@@ -398,7 +405,13 @@
     if (picking.length) askNext(); else { bar.hidden = true; plan(); }
     return true;
   };
-  q('.rt-pick').onclick = () => pick(['from', 'to']);
+  // start a route through given places: tap where you are, the order is worked out from there
+  window.gtaRouteThrough = (list, title) => {
+    st.only = list; st.onlyTitle = title || ''; st.to = ''; st.stops = []; st.path = null; st.show = true; save(); draw(); render();
+    toast(`Trasa przez ${list.length} miejsc: dotknij na mapie, gdzie jesteś`);
+    pick(['from']);
+  };
+  q('.rt-pick').onclick = () => { if (st.only) { st.only = null; st.onlyTitle = ''; } pick(['from', 'to']); };
   q('.rt-from-here').onclick = () => pick(['from']);
   q('.rt-to-here').onclick = () => pick(['to']);
   q('.rt-swap').onclick = () => { if (!st.to) return; [st.from, st.to] = [st.to, st.from]; save(); render(); };
@@ -420,6 +433,14 @@
     render(); draw(false);
     // a route saved before street routing (or when it failed) is recalculated along the roads
     if (st.stops.length && (stale || !(st.path && st.path.legs)) && placeXY(st.from)) plan(true);
+    // a shared link: #trasa=<category>:<id>,<id>;<category>:<id>…&nazwa=<title>
+    const h = new URLSearchParams(location.hash.slice(1));
+    if (h.get('trasa')) {
+      const list = h.get('trasa').split(';').flatMap(part => { const [key, ids] = part.split(':'); return (ids || '').split(',').filter(Boolean).map(id => ({ key, id })); })
+        .filter(o => window.gtaCollect.item(o.key, o.id));
+      history.replaceState(null, '', location.pathname + location.search);
+      if (list.length) setTimeout(() => window.gtaRouteThrough(list, h.get('nazwa') || ''), 400);
+    }
   }
   fetch('labels.json?v=' + (window.GTA_V || '')).then(r => r.json()).then(L => {
     hoods = L.hoods.filter(h => !WATER.test(h[0])).sort((a, b) => a[0].localeCompare(b[0]));
