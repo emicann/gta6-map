@@ -47,6 +47,19 @@
     cat.saveMiss = () => { try { localStorage.setItem(cat.missStore, JSON.stringify([...cat.miss])); } catch (e) { toast('Nie udało się zapisać'); } };
     cat.gone = id => cat.found.has(id) || cat.miss.has(id);
     cat.saveUi = () => { try { localStorage.setItem(cat.uiStore, JSON.stringify(cat.ui)); } catch (e) {} };
+    // one thing seen in many places (same group): meeting it once ticks every place
+    const byGroup = new Map(); S.forEach(s => { if (s.group) (byGroup.get(s.group) || byGroup.set(s.group, []).get(s.group)).push(s); });
+    cat.mates = s => (s.group && byGroup.get(s.group)) || [s];
+    const thing = s => s.group || s.id;
+    cat.things = () => new Set(S.map(thing)).size;
+    cat.thingsDone = () => new Set(S.filter(s => cat.found.has(s.id)).map(thing)).size;
+    cat.expand = () => {
+      let ch = false, chm = false;
+      S.forEach(s => { if (s.group && cat.found.has(s.id)) cat.mates(s).forEach(o => {
+        if (!cat.found.has(o.id)) { cat.found.add(o.id); ch = true; }
+        if (cat.miss.delete(o.id)) chm = true; }); });
+      if (ch) cat.save(); if (chm) cat.saveMiss();
+    };
     cat.merge = list => { const n = cat.found.size; (list || []).forEach(id => ids.has(id) && cat.found.add(id)); cat.save(); cat.refresh(); return cat.found.size - n; };
 
     const sec = document.createElement('section');
@@ -134,9 +147,9 @@
       });
       if (cat.ui.show) { layer.addTo(map); clusters.addTo(map); } else { map.removeLayer(layer); map.removeLayer(clusters); }
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
-      q('.c-count').textContent = `${cat.found.size} / ${S.length}`;
+      q('.c-count').textContent = cat.area ? `${cat.thingsDone()} / ${cat.things()}` : `${cat.found.size} / ${S.length}`;
       if (q('.c-miss')) q('.c-miss').textContent = cat.miss.size ? `🚫 ${cat.miss.size} sprawdzonych miejsc bez niczego (szare kropki)` : '';
-      q('.c-bar').style.width = (100 * cat.found.size / S.length) + '%';
+      q('.c-bar').style.width = (cat.area ? 100 * cat.thingsDone() / cat.things() : 100 * cat.found.size / S.length) + '%';
       q('.c-show').checked = cat.ui.show; sec.classList.toggle('off', !cat.ui.show); q('.c-hide').checked = cat.ui.hideFound;
     };
     q('.c-show').onchange = e => { cat.ui.show = e.target.checked; cat.saveUi(); cat.refresh(); };
@@ -193,20 +206,23 @@
   function startFocus(s, sib) {
     map.closePopup();
     focusOf = s; focusLayer.clearLayers();
-    const all = [s, ...sib];
+    const every = [s, ...sib], all = every.filter(o => !o.cat.miss.has(o.id)), out = every.length - all.length;
+    if (!all.length) { endFocus(); return toast('Wszystkie miejsca oznaczone „nie ma tu tego”'); }
     all.forEach((o, i) => {
       const m = L.marker(ll(o.ex, o.ey), { pane: 'focus', keyboard: false, bubblingMouseEvents: false,
         icon: L.divIcon({ className: 'focus-pin' + (i ? '' : ' here') + (o.cat.found.has(o.id) ? ' done' : o.cat.miss.has(o.id) ? ' miss' : ''),
           html: `<b>${i + 1}</b>`, iconSize: [40, 40] }) });
-      m.on('click', () => map.flyTo(ll(o.ex, o.ey), Math.max(map.getZoom(), 6.5), { duration: .6 }));
+      m.on('click', () => { if (map.getZoom() >= 6) { const t = o; endFocus(); select(t, false); } else map.flyTo(ll(o.ex, o.ey), Math.max(map.getZoom(), 6.5), { duration: .6 }); });
       focusLayer.addLayer(m);
     });
     focusLayer.addTo(map);
     map.getContainer().classList.add('focus');
-    bar.innerHTML = `<span>🔎 To samo w <b>${all.length}</b> miejscach. Dotknij numeru, żeby przybliżyć.</span>
+    bar.innerHTML = `<span>🔎 ${out ? `Zostało <b>${all.length}</b> ${all.length === 1 ? 'miejsce' : 'miejsc'} do sprawdzenia (${out} odrzuconych).` : `To samo w <b>${all.length}</b> miejscach.`} Dotknij numeru, żeby przybliżyć.</span>
       <button class="fb-all">Wszystkie</button><button class="fb-desc">Opis</button><button class="fb-x" aria-label="Zakończ">✕</button>`;
     bar.hidden = false;
-    const fit = () => map.flyToBounds(L.latLngBounds(all.map(o => ll(o.ex, o.ey))).pad(0.25), { duration: .6, maxZoom: 5 });
+    // keep the numbers clear of the bar on top and the toast at the bottom
+    const fit = () => map.flyToBounds(L.latLngBounds(all.map(o => ll(o.ex, o.ey))), { duration: .6, maxZoom: 5,
+      paddingTopLeft: [40, (bar.offsetHeight || 80) + 40], paddingBottomRight: [40, 110] });
     bar.querySelector('.fb-all').onclick = fit;
     bar.querySelector('.fb-desc').onclick = () => { const t = focusOf; endFocus(); if (t) select(t, false); };
     bar.querySelector('.fb-x').onclick = endFocus;
@@ -218,7 +234,7 @@
   map.on('popupclose', () => map.removeLayer(selCircle));
   function selectArea(s, fly, others, d, done) {
     const miss = s.cat.miss.has(s.id);
-    const cat = s.cat, sib = siblings(s);
+    const cat = s.cat, sib = siblings(s), sibLeft = sib.filter(o => !cat.miss.has(o.id));
     selCircle.setLatLng(ll(s.x, s.y)).setRadius(cat.radius).setStyle(cat.areaStyle(done)).addTo(map);
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
       <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : miss ? '🚫 sprawdzone, nic tu nie było' : cat.notDone}</div>
@@ -230,7 +246,7 @@
       <button class="sp-hint sp-h2"${done ? '' : ' hidden'}>${done ? '📍 Dokładne miejsce' : 'Podpowiedź 2: dokładne miejsce'}</button>
       <p class="sp-desc sp-exact" hidden>📍 Czerwona kropka na mapie.</p>
       <button class="sp-hint sp-h3" hidden>Podpowiedź 3: inne miejsca</button>
-      <p class="sp-desc sp-sib" hidden>${sib.length ? `To samo widziano też w ${sib.length} ${sib.length === 1 ? 'innym miejscu' : 'innych miejscach'}: pokazuję je na mapie jako duże numery.` : 'Nie ma go w innych miejscach (według danych).'}</p>
+      <p class="sp-desc sp-sib" hidden>${sibLeft.length ? `To samo widziano też w ${sibLeft.length} ${sibLeft.length === 1 ? 'innym miejscu' : 'innych miejscach'}${sib.length > sibLeft.length ? ` (bez ${sib.length - sibLeft.length} odrzuconych)` : ''}: pokazuję je na mapie jako duże numery. Gdy spotkasz to w jednym, odhaczą się wszystkie.` : sib.length ? 'Pozostałe miejsca oznaczyłaś już jako „nie ma tu tego”.' : 'Nie ma go w innych miejscach (według danych).'}</p>
       ${done ? '' : `<button class="sp-hint sp-h4" hidden>Podpowiedź 4: co to jest</button>
       <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}${s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}</div>`}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
@@ -248,7 +264,7 @@
       popup.setLatLng(ll(s.ex, s.ey));
       map.flyTo(ll(s.ex, s.ey), Math.max(map.getZoom(), 6), { duration: .6 });
     });
-    step(q('.sp-h3'), '.sp-sib', '.sp-h4', () => { s.level = Math.max(s.level || 0, 3); if (sib.length) startFocus(s, sib); });
+    step(q('.sp-h3'), '.sp-sib', '.sp-h4', () => { s.level = Math.max(s.level || 0, 3); if (sibLeft.length) startFocus(s, sib); });
     step(q('.sp-h4'), '.sp-what', null, () => { s.level = 4; });
     // hints already opened earlier for this item stay open
     if (!done && s.level) {
@@ -256,7 +272,7 @@
       ['.sp-where', '.sp-exact', '.sp-sib', '.sp-what'].slice(0, s.level).forEach(sel => q(sel) && (q(sel).hidden = false));
       const nxt = ['.sp-h1', '.sp-h2', '.sp-h3', '.sp-h4'][s.level]; if (nxt && q(nxt)) q(nxt).hidden = false;
       if (s.level >= 2) { exactLayer.clearLayers(); dot(s.ex, s.ey, '').addTo(exactLayer); }
-      if (s.level >= 3 && sib.length) q('.sp-sib').innerHTML += ' <button class="sp-link">Pokaż je znowu</button>';
+      if (s.level >= 3 && sibLeft.length) q('.sp-sib').innerHTML += ' <button class="sp-link">Pokaż je znowu</button>';
       const link = q('.sp-link'); if (link) link.onclick = () => setTimeout(() => startFocus(s, sib));
     }
     d.querySelectorAll('.sp-other').forEach(b => b.onclick = () => setTimeout(() => {
@@ -273,18 +289,21 @@
     const cat = s.cat, was = cat.miss.has(s.id);
     was ? cat.miss.delete(s.id) : cat.miss.add(s.id);
     cat.saveMiss(); cat.refresh();
+    const left = siblings(s).filter(o => !cat.gone(o.id));
     if (focusOf) startFocus(focusOf, siblings(focusOf));   // keep the big numbers up to date
+    else if (!was && left.length) startFocus(s, siblings(s));   // show only the places still to check
     else select(s);
     toast(was ? 'Cofnięte: może tu być' : '🚫 Zapisane: tu nic nie było',
       { label: 'Cofnij', run() { was ? cat.miss.add(s.id) : cat.miss.delete(s.id); cat.saveMiss(); cat.refresh(); map.closePopup(); } });
   }
   function toggle(s) {
     const cat = s.cat, was = cat.found.has(s.id);
-    was ? cat.found.delete(s.id) : cat.found.add(s.id);
-    if (!was && cat.miss.delete(s.id)) cat.saveMiss();
-    cat.save(); cat.refresh(); select(s);
-    toast(was ? 'Odznaczony' : `${cat.done} ✓ (${cat.found.size}/${cat.items.length})`,
-      { label: 'Cofnij', run() { was ? cat.found.add(s.id) : cat.found.delete(s.id); cat.save(); cat.refresh(); map.closePopup(); } });
+    const group = cat.area && cat.mates ? cat.mates(s) : [s], before = new Set(cat.found), missBefore = new Set(cat.miss);
+    group.forEach(o => { was ? cat.found.delete(o.id) : cat.found.add(o.id); if (!was) cat.miss.delete(o.id); });
+    cat.saveMiss(); cat.save(); cat.refresh(); if (focusOf) endFocus(); select(s);
+    const n = cat.area ? `${cat.thingsDone()}/${cat.things()}` : `${cat.found.size}/${cat.items.length}`;
+    toast(was ? 'Odznaczony' : `${cat.done} ✓ (${n})${group.length > 1 ? ` · odhaczone też ${group.length - 1} innych miejsc` : ''}`,
+      { label: 'Cofnij', run() { cat.found = before; cat.miss = missBefore; cat.save(); cat.saveMiss(); cat.refresh(); map.closePopup(); } });
   }
   function nearest(cat, from) {
     const c = from ? { x: from.x, y: from.y } : (p => ({ x: p.lng, y: -p.lat }))(map.getCenter());
@@ -339,6 +358,16 @@
     try { setup(cat, await (await fetch(cat.file + '?v=' + (window.GTA_V || ''))).json()); }
     catch (e) { const p = document.createElement('div'); p.className = 'controls'; p.textContent = cat.title + ': nie udało się wczytać'; box.appendChild(p); }
   }
+  // some things moved between easter eggs and encounters: carry their ticks over, then tick whole groups
+  const areas = CATS.filter(c => c.items && c.area);
+  areas.forEach(c => ['store', 'missStore'].forEach(k => {
+    const raw = load(c[k], []); if (!Array.isArray(raw)) return;
+    areas.forEach(o => { if (o === c) return;
+      const set = k === 'store' ? o.found : o.miss, own = new Set(o.items.map(s => s.id)); let ch = false;
+      raw.forEach(id => { if (own.has(id) && !set.has(id)) { set.add(id); ch = true; } });
+      if (ch) k === 'store' ? o.save() : o.saveMiss(); });
+  }));
+  areas.forEach(c => { c.expand(); c.refresh(); });
   window.gtaCollectReady = true; window.dispatchEvent(new Event('gta-collect-ready'));
   map.attributionControl.addAttribution('Znajdźki: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>');
   let lastSize; map.on('zoomend', () => { const z = map.getZoom(), k = z < 2 ? 0 : z < 4 ? 1 : 2; if (k !== lastSize) { lastSize = k; CATS.forEach(c => c.items && c.refresh()); } });

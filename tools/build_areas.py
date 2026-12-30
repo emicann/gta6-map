@@ -100,13 +100,15 @@ def ref_of(i):
         if re.search(pat, i['name'] or '', re.I): return text
     return REFS['none']
 PARTY = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'party.json')))
+# the same thing listed as both an easter egg and an encounter is kept in one category only (tools/moves.json)
+MOVES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'moves.json'))).items() if not k.startswith('_')}
 
 SRC = ('Open GTA 6 Map (fbritoferreira), CC BY 4.0, https://github.com/fbritoferreira/gta6 - only the %s category, '
        'Polish texts from its l10n-pl.json; positions blurred into areas; places, streets and landmarks from gtadb.org, CC BY 4.0')
 for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'events.json', 'random events')]:
     items = []
     for i in L:
-        if i['kind'] != kind: continue
+        if MOVES.get(i['id'], i['kind']) != kind: continue
         rnd = random.Random(int(hashlib.sha256(i['id'].encode()).hexdigest(), 16))
         a = rnd.uniform(0, 2 * math.pi); r = RADIUS * 0.7 * math.sqrt(rnd.random())
         name = PL['names'].get(i['name'], i['name'])
@@ -117,7 +119,7 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
         items.append([i['id'], round(i['x'] + r * math.cos(a), 2), round(i['y'] + r * math.sin(a), 2),
                       name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], ''), round(i['x'], 2), round(i['y'], 2),
                       ' · '.join(when_tag(i.get('description'))), EXTRA.get(i['id']) or group_norm(i['name']),
-                      ref_of(i) if kind == 'easteregg' else ''])
+                      ref_of(i) if i['kind'] == 'easteregg' else ''])
     cnt = collections.Counter(x[11] for x in items)
     for x in items:
         if cnt[x[11]] < 2: x[11] = ''
