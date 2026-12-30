@@ -182,6 +182,7 @@
   // collectibles.js asks this so a building under the finger wins over a faint area circle
   window.gtaBuildingsLeft = () => B.filter(b => !visited.has(b.id)).map(b => ({ key: 'buildings', id: b.id, x: b.px / UNIT, y: b.py / UNIT, name: '🏢 Ciemnoniebieski budynek' }));
   window.gtaBuildingVisited = id => visited.has(id);
+  window.gtaBuildingOpen = id => { const b = B.find(b => b.id === id); if (b) select(b, true); };
   window.gtaBuildingAt = latlng => {
     const x = Math.floor(latlng.lng * UNIT), y = Math.floor(-latlng.lat * UNIT);
     const tol = 16 * UNIT / 2 ** map.getZoom();

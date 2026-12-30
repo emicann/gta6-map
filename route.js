@@ -14,6 +14,8 @@
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   let hoods = [];
 
+  map.createPane('routeLine').style.zIndex = 630;
+  map.getPane('routeLine').style.pointerEvents = 'none';
   map.createPane('route').style.zIndex = 640;
   const layer = L.layerGroup();
 
@@ -139,13 +141,12 @@
     const all = [a, ...pts, b], sn = all.map((p, i) => i ? r.snap(p, comp) : sa);
     const trees = sn.map(v => r.dijkstra(v));
     const k = all.length, M = all.map((p, i) => all.map((q, j) => i === j ? 0 : (isFinite(trees[i].dist[sn[j]]) ? trees[i].dist[sn[j]] : 1e9)));
-    const ord = orderBy(M, k), path = [];
+    const ord = orderBy(M, k), legs = [];
     for (let t = 1; t < ord.length; t++) {
       const i = ord[t - 1], j = ord[t];
-      path.push([all[i].x, all[i].y], ...r.shape(trees[i], sn[j]), [all[j].x, all[j].y]);
+      legs.push(r.shape(trees[i], sn[j]).map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]));
     }
-    let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
-    return { stops: ord.slice(1, -1).map(i => all[i]), path: path.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]), km: len * 32 / 1000 };
+    return { stops: ord.slice(1, -1).map(i => all[i]), path: { legs }, km: 0 };
   }
 
   async function plan(quiet) {
@@ -166,6 +167,7 @@
     try { res = pts.length ? await roadPlan(a, b, pts) : null; } catch (e) { console.error(e); }
     btn.disabled = false; btn.textContent = 'Wyznacz trasę';
     const keep = p => ({ key: p.key, id: p.id, x: p.x, y: p.y, name: p.name });
+    cur = -1;
     if (res) { st.stops = res.stops.map(keep); st.path = res.path; st.km = res.km; }
     else { st.stops = order(a, b, pts).map(keep); st.path = null; st.km = 0;
       if (pts.length) toast('Nie udało się policzyć trasy po ulicach, pokazuję linię prostą. Spróbuj odświeżyć stronę.'); }
@@ -181,9 +183,26 @@
     map.getContainer().classList.toggle('routing', !!(st.show && st.stops.length));
     if (!st.show || !st.stops.length) { map.removeLayer(layer); return; }
     const a = placeXY(st.from), b = placeXY(st.to) || a;
-    const line = st.path ? st.path.map(([x, y]) => ll(x, y)) : [a, ...st.stops, b].filter(Boolean).map(p => ll(p.x, p.y));
-    L.polyline(line, { pane: 'route', color: '#0f172a', weight: 8, opacity: .6, interactive: false }).addTo(layer);
-    L.polyline(line, { pane: 'route', color: '#facc15', weight: 4, dashArray: st.path ? null : '8 7', interactive: false }).addTo(layer);
+    const seq = [a, ...st.stops, b];
+    let line;
+    if (st.path && st.path.legs) {
+      // drive along the roads; the bit between the road and the place itself is on foot (dotted)
+      const walk = [];
+      st.path.legs.forEach((leg, t) => {
+        if (!leg.length) return;
+        walk.push([ll(seq[t].x, seq[t].y), ll(leg[0][0], leg[0][1])]);
+        walk.push([ll(leg[leg.length - 1][0], leg[leg.length - 1][1]), ll(seq[t + 1].x, seq[t + 1].y)]);
+      });
+      line = st.path.legs.map(leg => leg.map(([x, y]) => ll(x, y)));
+      L.polyline(line, { pane: 'routeLine', color: '#0f172a', weight: 8, opacity: .6, interactive: false }).addTo(layer);
+      L.polyline(line, { pane: 'routeLine', color: '#facc15', weight: 4, interactive: false }).addTo(layer);
+      L.polyline(walk, { pane: 'routeLine', color: '#fff', weight: 2.5, dashArray: '2 6', opacity: .95, interactive: false }).addTo(layer);
+      line = line.flat().concat(seq.filter(Boolean).map(p => ll(p.x, p.y)));
+    } else {
+      line = seq.filter(Boolean).map(p => ll(p.x, p.y));
+      L.polyline(line, { pane: 'routeLine', color: '#0f172a', weight: 7, opacity: .55, interactive: false }).addTo(layer);
+      L.polyline(line, { pane: 'routeLine', color: '#facc15', weight: 3.5, dashArray: '8 7', interactive: false }).addTo(layer);
+    }
     const end = (p, t) => p && L.marker(ll(p.x, p.y), { pane: 'route', interactive: false,
       icon: L.divIcon({ className: 'rt-end', html: `<b>${t}</b>`, iconSize: [30, 30] }) }).addTo(layer);
     end(a, 'A'); if (st.to) end(b, 'B');
@@ -195,20 +214,41 @@
       layer.addLayer(m);
     });
     layer.addTo(map);
-    if (fit) map.flyToBounds(L.latLngBounds(line).pad(0.15), { duration: .6, maxZoom: 5.5 });
+    // wait for the panel to close (the map resizes), then show the whole route
+    if (fit) { const bb = L.latLngBounds(line).pad(0.15); setTimeout(() => { map.invalidateSize(); map.flyToBounds(bb, { duration: .6, maxZoom: 5.5 }); }, 450); }
   }
 
+  let cur = -1;
   function go(i) {
     const s = st.stops[i]; if (!s) return;
-    if (s.key === 'buildings') map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 6.3), { duration: .6 });
+    cur = i; floatBar();
+    if (s.key === 'buildings') window.gtaBuildingOpen ? window.gtaBuildingOpen(s.id) : map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 6.3), { duration: .6 });
     else window.gtaCollect.open(s.key, s.id);
   }
-  function next() {
-    const i = st.stops.findIndex(s => !gone(s));
-    if (i < 0) return toast('Trasa zaliczona! 🎉');
-    go(i);
+  // next stop not yet done, after the current one (then from the start)
+  function next(step = 1) {
+    const n = st.stops.length; if (!n) return;
+    for (let k = 1; k <= n; k++) { const i = ((cur < 0 ? (step > 0 ? -1 : 0) : cur) + step * k + n * k) % n; if (!gone(st.stops[i])) return go(i); }
+    toast('Trasa zaliczona! 🎉');
   }
 
+  // ---------- bar on the map: current stop and 'next', without opening the panel ----------
+  const fb = document.createElement('div'); fb.className = 'rt-float'; fb.hidden = true; document.body.appendChild(fb);
+  const sig = () => cur + ':' + st.stops.map(s => gone(s) ? 1 : 0).join('');
+  // ticks show up as soon as something is marked, also while its popup is still open
+  setInterval(() => { if (!fb.hidden && fb.dataset.sig !== sig()) { floatBar(); draw(); } }, 800);
+  function floatBar() {
+    document.body.classList.toggle('has-rt-float', !!(st.show && st.stops.length));
+    const left = st.stops.filter(s => !gone(s)).length;
+    if (!st.show || !st.stops.length) { fb.hidden = true; return; }
+    const s = st.stops[cur];
+    fb.innerHTML = `<button class="rf-prev" aria-label="Poprzedni">◀</button>
+      <div class="rf-txt">${s ? `<b>${cur + 1}/${st.stops.length}</b> ${esc(s.name)}${gone(s) ? ' ✓' : ''}` : `🧭 Trasa: <b>${left}</b> z ${st.stops.length} do zaliczenia`}</div>
+      <button class="rf-next">${s || left < st.stops.length ? 'Następny ▶' : 'Start ▶'}</button>`;
+    fb.hidden = false; fb.dataset.sig = sig();
+    fb.querySelector('.rf-next').onclick = () => { map.closePopup(); setTimeout(() => next(1)); };
+    fb.querySelector('.rf-prev').onclick = () => { map.closePopup(); setTimeout(() => next(-1)); };
+  }
   // ---------- panel ----------
   const sec = document.querySelector('[data-fold="route"]'); if (!sec) return;
   const q = s => sec.querySelector(s);
@@ -224,6 +264,7 @@
       `<ol>${st.stops.map((s, i) => `<li class="${gone(s) ? 'done' : ''}"><button data-i="${i}" data-next><i style="background:${colourOf(s.key)}"></i>${esc(s.name)}</button></li>`).join('')}</ol>` : '';
     q('.rt-next').hidden = q('.rt-clear').hidden = !st.stops.length;
     q('.rt-list').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
+    floatBar();
   }
   function fromInput(inp, k) {
     const v = inp.value.trim();
@@ -263,8 +304,8 @@
   q('.rt-swap').onclick = () => { if (!st.to) return; [st.from, st.to] = [st.to, st.from]; save(); render(); };
   sec.querySelectorAll('.rt-w').forEach(b => b.onclick = () => { st.width = +b.dataset.w; save(); render(); });
   sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
-  q('.rt-go').onclick = plan;
-  q('.rt-next').onclick = next;
+  q('.rt-go').onclick = () => plan();
+  q('.rt-next').onclick = () => next(1);
   q('.rt-clear').onclick = () => { st.stops = []; save(); draw(); render(); };
   q('.fold-show').onchange = e => { st.show = e.target.checked; save(); draw(); render(); };
   // found/unfound changes: refresh the ticks
@@ -278,7 +319,7 @@
     sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
     render(); draw(false);
     // a route saved before street routing (or when it failed) is recalculated along the roads
-    if (st.stops.length && !st.path && placeXY(st.from)) plan(true);
+    if (st.stops.length && !(st.path && st.path.legs) && placeXY(st.from)) plan(true);
   }
   fetch('labels.json?v=' + (window.GTA_V || '')).then(r => r.json()).then(L => {
     hoods = L.hoods.filter(h => !WATER.test(h[0])).sort((a, b) => a[0].localeCompare(b[0]));
