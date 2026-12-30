@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>window.GTA_V='202612301029';</script>
+<script>window.GTA_V='202612301037';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -202,6 +202,29 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   background: none; color: var(--ink); border: 1px solid #64748b; }
 .sp-miss.on { background: #334155; }
 .focus-pin.miss b { background: #64748b; box-shadow: 0 0 0 4px rgba(100,116,139,.45), 0 3px 10px rgba(0,0,0,.7); text-decoration: line-through; }
+.rt-l { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.rt-row { display: flex; gap: 6px; }
+.rt-row input { flex: 1; min-width: 0; font: inherit; font-size: 16px; padding: 9px 10px; border-radius: 8px; border: 1px solid #334155; background: #0f141c; color: var(--ink); }
+.rt-row button, .rt-swap { font: inherit; border: 0; border-radius: 8px; background: #263142; color: var(--ink); min-width: 44px; min-height: 40px; cursor: pointer; }
+.rt-swap { min-height: 28px; min-width: 36px; }
+.rt-cats { display: grid; gap: 4px; font-size: 14px; }
+.rt-cats label { display: flex; gap: 8px; align-items: center; min-height: 32px; }
+.rt-go, .rt-next, .rt-pick { width: 100%; margin-top: 8px; }
+.rt-bar button { flex: none; }
+.rt-next { background: #ca8a04; }
+.rt-clear { font: inherit; font-size: 14px; width: 100%; margin-top: 8px; padding: 9px; border-radius: 8px; border: 1px solid #5b1a1a; background: none; color: #fca5a5; cursor: pointer; }
+.rt-list ol { margin: 6px 0 0; padding-left: 26px; max-height: 40vh; overflow: auto; font-size: 14px; }
+.rt-list li button { font: inherit; background: none; border: 0; color: var(--ink); text-align: left; padding: 5px 0; cursor: pointer; display: flex; gap: 8px; align-items: center; }
+.rt-list li button i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.rt-list li.done { opacity: .45; text-decoration: line-through; }
+.rt-stop b { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; background: #111827; color: #facc15;
+  border: 3px solid; font: 800 12px/1 system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.rt-stop.done b { background: #16a34a; color: #fff; }
+.rt-stop::after { content: ''; position: absolute; inset: -8px; }
+.rt-end b { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 8px; background: #facc15; color: #111;
+  border: 2px solid #111; font: 900 15px/1 system-ui, sans-serif; box-shadow: 0 2px 6px rgba(0,0,0,.7); }
+.leaflet-container.routing:not(.focus) .leaflet-marker-pane, .leaflet-container.routing:not(.focus) .leaflet-areas-pane, .leaflet-container.routing:not(.focus) .leaflet-overlay-pane { opacity: .35; }
+.leaflet-container.focus .leaflet-route-pane { opacity: .18; }
 </style>
 </head>
 <body class="preload">
@@ -237,6 +260,29 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   </div>
   </section>
   <div id="collect"></div>
+  <section class="fold closed" data-fold="route">
+  <div class="fold-head">
+    <input type="checkbox" class="fold-show" aria-label="Pokaż trasę na mapie">
+    <button class="fold-btn" aria-expanded="false"><span>🧭 Trasa po znajdźki</span><b></b><i class="chev">▾</i></button>
+  </div>
+  <div class="fold-body"><div class="controls rt">
+    <datalist id="rt-hoods"></datalist>
+    <button class="primary rt-pick" data-next>👆 Zaznacz na mapie: gdzie jestem → dokąd jadę</button>
+    <p class="hint">Dotkniesz dwa miejsca (np. budynek, w którym jesteś, i ten, do którego jedziesz), a trasa wyznaczy się sama. Albo wpisz dzielnice:</p>
+    <label class="rt-l">Skąd jedziesz</label>
+    <div class="rt-row"><input class="rt-from" list="rt-hoods" placeholder="np. Belville" autocomplete="off"><button class="rt-from-here" data-next title="Wskaż na mapie">👆</button></div>
+    <label class="rt-l">Dokąd <button class="rt-swap" title="Zamień">⇅</button></label>
+    <div class="rt-row"><input class="rt-to" list="rt-hoods" placeholder="puste = tylko okolica startu" autocomplete="off"><button class="rt-to-here" data-next title="Wskaż na mapie">👆</button></div>
+    <label class="rt-l">Jak daleko od drogi zbaczać</label>
+    <div class="seg"><button class="rt-w" data-w="1">Mało</button><button class="rt-w" data-w="2">Średnio</button><button class="rt-w" data-w="3">Dużo</button></div>
+    <label class="rt-l">Czego szukać</label>
+    <div class="rt-cats"></div>
+    <button class="primary rt-go" data-next>Wyznacz trasę</button>
+    <button class="primary rt-next" data-next hidden>▶ Następny przystanek</button>
+    <div class="rt-list"></div>
+    <button class="rt-clear" hidden>Usuń trasę</button>
+  </div></div>
+  </section>
   <div id="sb-status"></div>
   <section class="fold closed" data-fold="save">
   <div class="fold-head">
@@ -362,11 +408,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
-<script src="sync.js?v=202612301029"></script>
-<script src="buildings.js?v=202612301029"></script>
-<script src="collectibles.js?v=202612301029"></script>
-<script src="savereminder.js?v=202612301029"></script>
-<script src="labels.js?v=202612301029"></script>
+<script src="sync.js?v=202612301037"></script>
+<script src="buildings.js?v=202612301037"></script>
+<script src="collectibles.js?v=202612301037"></script>
+<script src="savereminder.js?v=202612301037"></script>
+<script src="route.js?v=202612301037"></script>
+<script src="labels.js?v=202612301037"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {

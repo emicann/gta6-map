@@ -1,0 +1,183 @@
+// Route planner: from A to B, pick every unfound thing within a chosen distance of the way
+// and order the stops so the total trip is short (nearest neighbour, then 2-opt).
+// Distances are straight lines on the map, not along roads.
+(() => {
+  const KEY = 'gta6-route-v1';
+  const ll = (x, y) => L.latLng(-y, x);
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const toast = (m, a) => window.gtaToast && window.gtaToast(m, a);
+  const WATER = /ocean|gulf|bay|straits?|sound|lake|river|channel|lagoon|keys? waters|atlantic/i;
+  const WIDTH = { 1: 5, 2: 10, 3: 18 };          // map units either side of the straight line
+  const MAX_STOPS = 80;
+  let st = { from: '', to: '', width: 2, cats: ['scoop', 'styles', 'net'], stops: [], show: true };
+  try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
+  let hoods = [];
+
+  map.createPane('route').style.zIndex = 640;
+  const layer = L.layerGroup();
+
+  // a place: a neighbourhood name, or "x,y" for a point picked from the map
+  function placeXY(v) {
+    if (!v) return null;
+    const m = /^@(-?[\d.]+),(-?[\d.]+)$/.exec(v); if (m) return { x: +m[1], y: +m[2] };
+    const h = hoods.find(h => h[0].toLowerCase() === v.trim().toLowerCase()); return h ? { x: h[1], y: h[2] } : null;
+  }
+  const placeName = v => /^@/.test(v) ? (window.gtaPlaceAt ? (window.gtaPlaceAt(ll(...v.slice(1).split(',').map(Number))) || 'punkt z mapy') + ' (punkt z mapy)' : 'punkt z mapy') : v;
+  const gone = s => s.key === 'buildings' ? window.gtaBuildingVisited && window.gtaBuildingVisited(s.id) : window.gtaCollect.isGone(s.key, s.id);
+
+  // distance from p to segment a-b
+  function segDist(p, a, b) {
+    const dx = b.x - a.x, dy = b.y - a.y, L2 = dx * dx + dy * dy;
+    const t = L2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / L2)) : 0;
+    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
+  }
+  const d = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
+
+  function order(a, b, pts) {
+    // nearest neighbour from a, then 2-opt with fixed ends
+    const left = pts.slice(), path = [a];
+    while (left.length) {
+      const cur = path[path.length - 1]; let bi = 0, bd = Infinity;
+      left.forEach((p, i) => { const v = d(cur, p); if (v < bd) { bd = v; bi = i; } });
+      path.push(left.splice(bi, 1)[0]);
+    }
+    path.push(b);
+    for (let improved = true, guard = 0; improved && guard < 50; guard++) {
+      improved = false;
+      for (let i = 1; i < path.length - 2; i++) for (let k = i + 1; k < path.length - 1; k++) {
+        const before = d(path[i - 1], path[i]) + d(path[k], path[k + 1]);
+        const after = d(path[i - 1], path[k]) + d(path[i], path[k + 1]);
+        if (after < before - 1e-9) { path.splice(i, k - i + 1, ...path.slice(i, k + 1).reverse()); improved = true; }
+      }
+    }
+    return path.slice(1, -1);
+  }
+
+  function plan() {
+    const a = placeXY(st.from), b = placeXY(st.to) || a;
+    if (!a) return toast('Wybierz, skąd jedziesz');
+    if (!st.cats.length) return toast('Zaznacz, czego szukać');
+    const w = WIDTH[st.width] || 10;
+    let pts = window.gtaCollect.left(st.cats.filter(k => k !== 'buildings'));
+    if (st.cats.includes('buildings') && window.gtaBuildingsLeft) pts = pts.concat(window.gtaBuildingsLeft());
+    pts = pts.filter(p => (d(a, b) < 1 ? d(p, a) : segDist(p, a, b)) <= w);
+    let cut = 0;
+    if (pts.length > MAX_STOPS) {           // keep the ones closest to the way
+      pts.sort((p, q) => segDist(p, a, b) - segDist(q, a, b)); cut = pts.length - MAX_STOPS; pts = pts.slice(0, MAX_STOPS);
+    }
+    st.stops = order(a, b, pts).map(p => ({ key: p.key, id: p.id, x: p.x, y: p.y, name: p.name }));
+    save(); draw(true); render();
+    if (!st.stops.length) toast('Nic nie zostało po drodze. Spróbuj szerzej albo zaznacz więcej kategorii.');
+    else if (cut) toast(`Za dużo naraz: wzięłam ${MAX_STOPS} najbliżej drogi, ${cut} pominęłam. Zawęź trasę albo kategorie.`);
+  }
+
+  const colourOf = key => key === 'buildings' ? '#1e40af' : ((window.gtaCollect.cats().find(c => c.key === key) || {}).colour || '#fff');
+  function draw(fit) {
+    layer.clearLayers();
+    map.getContainer().classList.toggle('routing', !!(st.show && st.stops.length));
+    if (!st.show || !st.stops.length) { map.removeLayer(layer); return; }
+    const a = placeXY(st.from), b = placeXY(st.to) || a;
+    const line = [a, ...st.stops, b].filter(Boolean).map(p => ll(p.x, p.y));
+    L.polyline(line, { pane: 'route', color: '#0f172a', weight: 7, opacity: .55, interactive: false }).addTo(layer);
+    L.polyline(line, { pane: 'route', color: '#facc15', weight: 3.5, dashArray: '8 7', interactive: false }).addTo(layer);
+    const end = (p, t) => p && L.marker(ll(p.x, p.y), { pane: 'route', interactive: false,
+      icon: L.divIcon({ className: 'rt-end', html: `<b>${t}</b>`, iconSize: [30, 30] }) }).addTo(layer);
+    end(a, 'A'); if (st.to) end(b, 'B');
+    st.stops.forEach((s, i) => {
+      const done = gone(s);
+      const m = L.marker(ll(s.x, s.y), { pane: 'route', keyboard: false, bubblingMouseEvents: false,
+        icon: L.divIcon({ className: 'rt-stop' + (done ? ' done' : ''), html: `<b style="border-color:${colourOf(s.key)}">${done ? '✓' : i + 1}</b>`, iconSize: [26, 26] }) });
+      m.on('click', () => go(i));
+      layer.addLayer(m);
+    });
+    layer.addTo(map);
+    if (fit) map.flyToBounds(L.latLngBounds(line).pad(0.15), { duration: .6, maxZoom: 5.5 });
+  }
+
+  function go(i) {
+    const s = st.stops[i]; if (!s) return;
+    if (s.key === 'buildings') map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 6.3), { duration: .6 });
+    else window.gtaCollect.open(s.key, s.id);
+  }
+  function next() {
+    const i = st.stops.findIndex(s => !gone(s));
+    if (i < 0) return toast('Trasa zaliczona! 🎉');
+    go(i);
+  }
+
+  // ---------- panel ----------
+  const sec = document.querySelector('[data-fold="route"]'); if (!sec) return;
+  const q = s => sec.querySelector(s);
+  function render() {
+    sec.classList.toggle('off', !st.show); q('.fold-show').checked = st.show;
+    q('.rt-from').value = /^@/.test(st.from) ? '' : st.from; q('.rt-from').placeholder = /^@/.test(st.from) ? placeName(st.from) : 'np. Belville';
+    q('.rt-to').value = /^@/.test(st.to) ? '' : st.to; q('.rt-to').placeholder = /^@/.test(st.to) ? placeName(st.to) : 'puste = tylko okolica startu';
+    sec.querySelectorAll('.rt-w').forEach(b => b.classList.toggle('on', +b.dataset.w === st.width));
+    sec.querySelectorAll('.rt-cat').forEach(c => c.checked = st.cats.includes(c.value));
+    const left = st.stops.filter(s => !gone(s)).length;
+    q('.fold-btn b').textContent = st.stops.length ? `${left} / ${st.stops.length}` : '';
+    q('.rt-list').innerHTML = st.stops.length ? `<p class="hint">${left ? `Zostało ${left} z ${st.stops.length} przystanków.` : 'Wszystko zaliczone! 🎉'} Linia jest prosta, nie po drogach: jedź mniej więcej wzdłuż niej.</p>` +
+      `<ol>${st.stops.map((s, i) => `<li class="${gone(s) ? 'done' : ''}"><button data-i="${i}" data-next><i style="background:${colourOf(s.key)}"></i>${esc(s.name)}</button></li>`).join('')}</ol>` : '';
+    q('.rt-next').hidden = q('.rt-clear').hidden = !st.stops.length;
+    q('.rt-list').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
+  }
+  function fromInput(inp, k) {
+    const v = inp.value.trim();
+    if (!v) { if (k === 'to') st.to = ''; save(); render(); return; }
+    const h = hoods.find(h => h[0].toLowerCase() === v.toLowerCase()) || hoods.find(h => h[0].toLowerCase().startsWith(v.toLowerCase()));
+    if (!h) { toast('Nie znam takiej dzielnicy. Wybierz z listy albo użyj środka mapy.'); return; }
+    st[k] = h[0]; inp.value = h[0]; save(); render();
+  }
+  q('.rt-from').onchange = e => fromInput(e.target, 'from');
+  q('.rt-to').onchange = e => fromInput(e.target, 'to');
+  // pick on the map: the next tap sets the point (a building, a street, anything)
+  let picking = [];                                  // queue of 'from' / 'to'
+  const bar = document.createElement('div'); bar.className = 'focus-bar rt-bar'; bar.hidden = true; document.body.appendChild(bar);
+  function askNext() {
+    if (!picking.length) { bar.hidden = true; return; }
+    bar.innerHTML = `<span>👆 Dotknij na mapie: <b>${picking[0] === 'from' ? 'gdzie jesteś (start A)' : 'dokąd jedziesz (cel B)'}</b>.${picking[0] === 'to' ? ' Możesz przesunąć i przybliżyć mapę.' : ''}</span>
+      ${picking[0] === 'to' ? '<button class="rt-b-near">Bez celu: tylko okolica</button>' : ''}<button class="fb-x rt-b-x">Anuluj</button>`;
+    bar.hidden = false;
+    bar.querySelector('.rt-b-x').onclick = () => { picking = []; bar.hidden = true; };
+    const near = bar.querySelector('.rt-b-near'); if (near) near.onclick = () => { st.to = ''; picking = []; bar.hidden = true; save(); render(); plan(); };
+  }
+  function pick(list) { picking = list; askNext(); }
+  window.gtaRoutePick = latlng => {
+    if (!picking.length) return false;
+    const k = picking.shift();
+    st[k] = `@${latlng.lng.toFixed(2)},${(-latlng.lat).toFixed(2)}`; save(); render();
+    layer.clearLayers(); layer.addTo(map);
+    [['from', 'A'], ['to', 'B']].forEach(([kk, t]) => { const p = placeXY(st[kk]); if (p && (kk === 'from' || picking.length === 0 || kk === k))
+      L.marker(ll(p.x, p.y), { pane: 'route', interactive: false, icon: L.divIcon({ className: 'rt-end', html: `<b>${t}</b>`, iconSize: [30, 30] }) }).addTo(layer); });
+    toast(`${k === 'from' ? 'Start A' : 'Cel B'}: ${placeName(st[k])}`);
+    if (picking.length) askNext(); else { bar.hidden = true; plan(); }
+    return true;
+  };
+  q('.rt-pick').onclick = () => pick(['from', 'to']);
+  q('.rt-from-here').onclick = () => pick(['from']);
+  q('.rt-to-here').onclick = () => pick(['to']);
+  q('.rt-swap').onclick = () => { if (!st.to) return; [st.from, st.to] = [st.to, st.from]; save(); render(); };
+  sec.querySelectorAll('.rt-w').forEach(b => b.onclick = () => { st.width = +b.dataset.w; save(); render(); });
+  sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
+  q('.rt-go').onclick = plan;
+  q('.rt-next').onclick = next;
+  q('.rt-clear').onclick = () => { st.stops = []; save(); draw(); render(); };
+  q('.fold-show').onchange = e => { st.show = e.target.checked; save(); draw(); render(); };
+  // found/unfound changes: refresh the ticks
+  map.on('popupclose', () => setTimeout(() => { if (st.stops.length) { draw(); render(); } }, 50));
+  window.addEventListener('storage', () => { draw(); render(); });
+
+  function start() {
+    if (!window.gtaCollect || !window.gtaCollect.cats) return;
+    const cats = [...window.gtaCollect.cats(), { key: 'buildings', title: '🏢 Ciemnoniebieskie budynki' }];
+    q('.rt-cats').innerHTML = cats.map(c => `<label><input type="checkbox" class="rt-cat" value="${c.key}"> ${esc(c.title)}</label>`).join('');
+    sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
+    render(); draw(false);
+  }
+  fetch('labels.json?v=' + (window.GTA_V || '')).then(r => r.json()).then(L => {
+    hoods = L.hoods.filter(h => !WATER.test(h[0])).sort((a, b) => a[0].localeCompare(b[0]));
+    document.getElementById('rt-hoods').innerHTML = hoods.map(h => `<option value="${esc(h[0])}">`).join('');
+    if (window.gtaCollectReady) start(); else window.addEventListener('gta-collect-ready', start, { once: true });
+  });
+})();

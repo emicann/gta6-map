@@ -327,12 +327,19 @@
   window.gtaCollect = {
     get: () => Object.fromEntries(CATS.filter(c => c.items).map(c => [c.key, [...c.found]])),
     merge: obj => CATS.reduce((n, c) => n + (c.items && obj && obj[c.key] ? c.merge(obj[c.key]) : 0), 0),
+    // for the route planner
+    cats: () => CATS.filter(c => c.items).map(c => ({ key: c.key, title: c.title, colour: c.colour })),
+    open: (key, id) => { const c = CATS.find(c => c.key === key), s = c && c.items.find(s => s.id === id); if (s) select(s, true); },
+    left: keys => CATS.filter(c => c.items && c.gone && keys.includes(c.key)).flatMap(c => c.items.filter(s => !c.gone(s.id))
+      .map(s => ({ key: c.key, id: s.id, x: s.x, y: s.y, name: c.area ? (c.label || c.title) : s.name }))),
+    isGone: (key, id) => { const c = CATS.find(c => c.key === key); return !!(c && c.gone && c.gone(id)); },
   };
 
   for (const cat of CATS) {
     try { setup(cat, await (await fetch(cat.file + '?v=' + (window.GTA_V || ''))).json()); }
     catch (e) { const p = document.createElement('div'); p.className = 'controls'; p.textContent = cat.title + ': nie udało się wczytać'; box.appendChild(p); }
   }
+  window.gtaCollectReady = true; window.dispatchEvent(new Event('gta-collect-ready'));
   map.attributionControl.addAttribution('Znajdźki: <a href="https://github.com/fbritoferreira/gta6" target="_blank" rel="noopener">Open GTA 6 Map</a>, <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>');
   let lastSize; map.on('zoomend', () => { const z = map.getZoom(), k = z < 2 ? 0 : z < 4 ? 1 : 2; if (k !== lastSize) { lastSize = k; CATS.forEach(c => c.items && c.refresh()); } });
 })();
