@@ -369,7 +369,24 @@
     bar.querySelector('.rt-b-x').onclick = () => { picking = []; bar.hidden = true; };
     const near = bar.querySelector('.rt-b-near'); if (near) near.onclick = () => { st.to = ''; picking = []; bar.hidden = true; save(); render(); plan(); };
   }
-  function pick(list) { picking = list; askNext(); }
+  function pick(list) {
+    picking = list; map.closePopup();
+    // the whole map is needed for tapping, also on an iPad where the panel sits beside it
+    const sb = document.getElementById('sidebar'), tg = document.getElementById('sbtoggle');
+    if (sb && tg && sb.classList.contains('open')) tg.click();
+    askNext();
+  }
+  // while picking, a tap anywhere on the map (also on a marker, a building or an old stop) sets the point
+  const mc = map.getContainer();
+  const pickTap = e => {
+    if (!picking.length) return;
+    if (e.target.closest('.leaflet-control, .leaflet-popup, .rt-bar, .rt-float')) return;
+    if (map.dragging && map.dragging.moved && map.dragging.moved()) return;
+    e.stopPropagation(); e.preventDefault();
+    window.gtaRoutePick(map.mouseEventToLatLng(e));
+  };
+  mc.addEventListener('click', pickTap, true);
+  setInterval(() => mc.classList.toggle('rt-picking', picking.length > 0), 300);
   window.gtaRoutePick = latlng => {
     if (!picking.length) return false;
     const k = picking.shift();
