@@ -114,8 +114,79 @@
       out.push([g.nodes[v][0], g.nodes[v][1]]);
       return out.reverse();
     }
+    // ---- snapping onto the nearest point of a street (not just the nearest junction) ----
+    const P = g.edges.map(([a, b, , , sh]) => { const pts = [g.nodes[a]]; for (let i = 0; i < sh.length; i += 2) pts.push([sh[i], sh[i + 1]]); pts.push(g.nodes[b]); return pts; });
+    const CUM = P.map(pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; });
+    const SG = new Map(), SC = 2;
+    P.forEach((pts, e) => { if (comp[g.edges[e][0]] !== main) return;
+      for (let i = 1; i < pts.length; i++) {
+        const x0 = Math.floor(Math.min(pts[i - 1][0], pts[i][0]) / SC), x1 = Math.floor(Math.max(pts[i - 1][0], pts[i][0]) / SC);
+        const y0 = Math.floor(Math.min(pts[i - 1][1], pts[i][1]) / SC), y1 = Math.floor(Math.max(pts[i - 1][1], pts[i][1]) / SC);
+        for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) { const k = x + ',' + y; (SG.get(k) || SG.set(k, []).get(k)).push(e, i); }
+      } });
+    function snapEdge(p) {
+      const cx = Math.floor(p.x / SC), cy = Math.floor(p.y / SC);
+      let best = null, bd = Infinity;
+      for (let r = 0; r < 25 && !(best && bd < (r * SC) ** 2); r++) {
+        for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) {
+          if (Math.max(Math.abs(i - cx), Math.abs(j - cy)) !== r) continue;
+          const L = SG.get(i + ',' + j); if (!L) continue;
+          for (let t = 0; t < L.length; t += 2) {
+            const e = L[t], k = L[t + 1], A = P[e][k - 1], B = P[e][k];
+            const dx = B[0] - A[0], dy = B[1] - A[1], l2 = dx * dx + dy * dy;
+            const u = l2 ? Math.max(0, Math.min(1, ((p.x - A[0]) * dx + (p.y - A[1]) * dy) / l2)) : 0;
+            const x = A[0] + u * dx, y = A[1] + u * dy, dd = (x - p.x) ** 2 + (y - p.y) ** 2;
+            if (dd < bd) { const tot = CUM[e][CUM[e].length - 1] || 1; bd = dd; best = { e, f: (CUM[e][k - 1] + u * Math.sqrt(l2)) / tot, x, y }; }
+          }
+        }
+      }
+      return best;
+    }
+    // points of edge e between length fractions f0 and f1 (either direction)
+    function partial(e, f0, f1) {
+      const pts = P[e], c = CUM[e], tot = c[c.length - 1] || 1, at = f => {
+        const d = f * tot; let i = 1; while (i < c.length - 1 && c[i] < d) i++;
+        const seg = c[i] - c[i - 1] || 1, u = Math.max(0, Math.min(1, (d - c[i - 1]) / seg));
+        return [pts[i - 1][0] + u * (pts[i][0] - pts[i - 1][0]), pts[i - 1][1] + u * (pts[i][1] - pts[i - 1][1])];
+      };
+      const out = [at(f0)], lo = Math.min(f0, f1) * tot, hi = Math.max(f0, f1) * tot, mid = [];
+      for (let i = 1; i < c.length - 1; i++) if (c[i] > lo && c[i] < hi) mid.push(pts[i]);
+      if (f1 < f0) mid.reverse();
+      return out.concat(mid, [at(f1)]);
+    }
+    // Dijkstra starting part-way along an edge
+    function fromLoc(L) {
+      const [a, b, ow, c] = g.edges[L.e], seeds = [[b, c * (1 - L.f)]]; if (!ow) seeds.push([a, c * L.f]);
+      const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), pe = new Int32Array(n).fill(-1), h = [];
+      const push = it => { h.push(it); let i = h.length - 1; while (i) { const q = (i - 1) >> 1; if (h[q][0] <= h[i][0]) break; [h[q], h[i]] = [h[i], h[q]]; i = q; } };
+      const pop = () => { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m; } } return top; };
+      seeds.forEach(([v, d0]) => { if (d0 < dist[v]) { dist[v] = d0; push([d0, v]); } });
+      while (h.length) {
+        const [du, u] = pop(); if (du > dist[u]) continue;
+        const ad = adj[u];
+        for (let k = 0; k < ad.length; k += 4) { const v = ad[k], nd = du + ad[k + 1]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pe[v] = ad[k + 2] * 2 + ad[k + 3]; push([nd, v]); } }
+      }
+      return { dist, prev, pe, L };
+    }
+    // best way from tree's start to location T: [cost, how]
+    function to(tree, T) {
+      const S = tree.L, [a, b, ow, c] = g.edges[T.e], opts = [[tree.dist[a] + c * T.f, 'a']];
+      if (!ow) opts.push([tree.dist[b] + c * (1 - T.f), 'b']);
+      if (S.e === T.e && (T.f >= S.f || !ow)) opts.push([c * Math.abs(T.f - S.f), 'direct']);
+      return opts.sort((x, y) => x[0] - y[0])[0];
+    }
+    function legPts(tree, T) {
+      const S = tree.L, [cost, how] = to(tree, T); if (!isFinite(cost)) return [];
+      if (how === 'direct') return partial(S.e, S.f, T.f);
+      const [a2, b2] = g.edges[T.e], X = how === 'a' ? a2 : b2;
+      let v = X; while (tree.prev[v] >= 0) v = tree.prev[v];          // the end of the start edge we left through
+      const start = partial(S.e, S.f, v === g.edges[S.e][1] ? 1 : 0);
+      const end = partial(T.e, how === 'a' ? 0 : 1, T.f);
+      return start.concat(shape(tree, X), end);
+    }
     map.attributionControl.addAttribution('Drogi do trasy: gtadb.org, CC BY 4.0');
-    return (R = { g, comp, main, snap, dijkstra, shape });
+    return (R = { g, comp, main, snap, dijkstra, shape, snapEdge, fromLoc, to, legPts });
   }
 
   // order the stops by driving cost; ends fixed; cost matrix may be asymmetric (one-way streets)
@@ -132,19 +203,25 @@
         const t = path.slice(0, i).concat(path.slice(i, j + 1).reverse(), path.slice(j + 1)), c = cost(t);
         if (c < best - 1e-6) { path.splice(0, path.length, ...t); best = c; improved = true; }
       }
+      // or-opt: move one stop to any other place in the order
+      for (let i = 1; i < path.length - 1; i++) for (let j = 1; j < path.length - 1; j++) {
+        if (i === j) continue;
+        const t = path.slice(); const [x] = t.splice(i, 1); t.splice(j, 0, x);
+        const c = cost(t); if (c < best - 1e-6) { path.splice(0, path.length, ...t); best = c; improved = true; }
+      }
     }
     return path;
   }
   async function roadPlan(a, b, pts) {
     const r = await roads();
-    const comp = r.main, sa = r.snap(a, comp); if (sa < 0) return null;
-    const all = [a, ...pts, b], sn = all.map((p, i) => i ? r.snap(p, comp) : sa);
-    const trees = sn.map(v => r.dijkstra(v));
-    const k = all.length, M = all.map((p, i) => all.map((q, j) => i === j ? 0 : (isFinite(trees[i].dist[sn[j]]) ? trees[i].dist[sn[j]] : 1e9)));
+    const all = [a, ...pts, b], locs = all.map(p => r.snapEdge(p));
+    if (locs.some(l => !l)) return null;
+    const trees = locs.map(l => r.fromLoc(l));
+    const k = all.length, M = all.map((p, i) => all.map((q, j) => { if (i === j) return 0; const c = r.to(trees[i], locs[j])[0]; return isFinite(c) ? c : 1e9; }));
     const ord = orderBy(M, k), legs = [];
     for (let t = 1; t < ord.length; t++) {
       const i = ord[t - 1], j = ord[t];
-      legs.push(r.shape(trees[i], sn[j]).map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]));
+      legs.push(r.legPts(trees[i], locs[j]).map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]));
     }
     return { stops: ord.slice(1, -1).map(i => all[i]), path: { legs }, km: 0 };
   }
