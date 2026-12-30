@@ -28,16 +28,17 @@ for a, b, typ, dirn, _f4, speed, _name in r['edges']:
     ow = 1 if dirn in (1, 2) else 0
     if dirn == 2: a, b = b, a
     L = math.dist(N[a], N[b])
-    E.append([a, b, 1 if ow == 1 else 0, L / max(speed, 10) * SLOW.get(typ, 1.0) * 100])
+    # hw: highways and expressways, where a stop can't be (you can't park there)
+    E.append([a, b, 1 if ow == 1 else 0, L / max(speed, 10) * SLOW.get(typ, 1.0) * 100, 1 if T[typ] in ('highway', 'expressway') else 0])
 
 adj = defaultdict(list)
-for i, (a, b, ow, c) in enumerate(E):
+for i, (a, b, ow, c, hw) in enumerate(E):
     adj[a].append(i); adj[b].append(i)
 # junctions: degree != 2, or where one-way-ness changes
 def junction(n):
     es = adj[n]
     if len(es) != 2: return True
-    return E[es[0]][2] != E[es[1]][2]
+    return E[es[0]][2] != E[es[1]][2] or E[es[0]][4] != E[es[1]][4]
 J = {n for n in adj if junction(n)}
 used = [False] * len(E)
 out_nodes, idx, out_edges = [], {}, []
@@ -48,7 +49,7 @@ def walk(start, ei):
     """follow a chain from junction `start` through edge ei to the next junction"""
     pts, cost, ow, fwd, cur = [start], 0.0, E[ei][2], True, start
     while True:
-        a, b, o, c = E[ei]; used[ei] = True
+        a, b, o, c, _hw = E[ei]; used[ei] = True
         nxt = b if a == cur else a
         if o and a != cur: fwd = False          # walking against a one-way edge
         cost += c; pts.append(nxt); cur = nxt
@@ -63,6 +64,6 @@ for s in list(J) + [n for n in adj]:           # second pass catches pure loops
         if ow and not fwd: pts.reverse()
         shape = []
         for p in pts[1:-1]: shape += [round(N[p][0], 2), round(N[p][1], 2)]
-        out_edges.append([nid(pts[0]), nid(pts[-1]), ow, round(cost, 1), shape])
+        out_edges.append([nid(pts[0]), nid(pts[-1]), ow, round(cost, 1), shape, E[ei][4]])
 json.dump({'source': 'gtadb.org roads, CC BY 4.0', 'nodes': out_nodes, 'edges': out_edges}, open(out, 'w'), separators=(',', ':'))
 print(len(out_nodes), 'nodes', len(out_edges), 'edges')

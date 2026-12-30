@@ -55,3 +55,9 @@ profiles.js: kilka osób na jednym urządzeniu. Aktywny profil trzyma dane pod z
 pozostałe czekają pod "gta6-p:<id>:<klucz>". Osobne są postępy, "nie ma tu tego", trasa,
 przypomnienie i synchronizacja (token). Przełączanie używa oryginalnych metod localStorage
 (skrypt ładuje się przed sync.js), więc nie uruchamia synchronizacji i nie miesza gistów.
+
+PROFILE (sync)
+Z włączoną synchronizacją lista profili jest w gist w pliku gta6-map-profiles.json,
+a postępy każdego profilu w osobnym pliku (pierwszy profil: gta6-map-sync.json, reszta
+gta6-map-sync-<sid>.json). Token i id gista są wspólne dla urządzenia.
+Trasa: przystanki nie przypinają się do autostrad i dróg ekspresowych (pole 6 krawędzi w roads.json).

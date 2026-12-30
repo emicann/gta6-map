@@ -118,7 +118,7 @@
     const P = g.edges.map(([a, b, , , sh]) => { const pts = [g.nodes[a]]; for (let i = 0; i < sh.length; i += 2) pts.push([sh[i], sh[i + 1]]); pts.push(g.nodes[b]); return pts; });
     const CUM = P.map(pts => { const c = [0]; for (let i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); return c; });
     const SG = new Map(), SC = 2;
-    P.forEach((pts, e) => { if (comp[g.edges[e][0]] !== main) return;
+    P.forEach((pts, e) => { if (comp[g.edges[e][0]] !== main || g.edges[e][5]) return;
       for (let i = 1; i < pts.length; i++) {
         const x0 = Math.floor(Math.min(pts[i - 1][0], pts[i][0]) / SC), x1 = Math.floor(Math.max(pts[i - 1][0], pts[i][0]) / SC);
         const y0 = Math.floor(Math.min(pts[i - 1][1], pts[i][1]) / SC), y1 = Math.floor(Math.max(pts[i - 1][1], pts[i][1]) / SC);

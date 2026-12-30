@@ -3,7 +3,9 @@
 // Merge is three-way per item: what this device added or removed since the last sync is
 // applied on top of what the gist holds, so marking and unmarking both carry over.
 (() => {
-  const FILE = 'gta6-map-sync.json';
+  const FILE = 'gta6-map-sync.json', PFILE = 'gta6-map-profiles.json';
+  // each profile has its own file in the gist; the first profile keeps the original one
+  const fileOf = () => { const sid = window.gtaProfiles ? window.gtaProfiles.activeSid() : 'main'; return sid === 'main' ? FILE : `gta6-map-sync-${sid}.json`; };
   const TOKEN = 'gta6-sync-token', GIST = 'gta6-sync-gist', BASE = 'gta6-sync-base', LAST = 'gta6-sync-last';
   // id lists (sets) and the hand-added buildings (objects with an id)
   const SETS = ['gta6-buildings-visited-v1', 'gta6-scoop-found-v1', 'gta6-styles-found-v1', 'gta6-net-found-v1',
@@ -54,12 +56,13 @@
     rawSet.call(ls, GIST, g.id);
     return g;
   }
-  async function remoteData(g) {
-    const f = g.files[FILE];
-    if (!f) return {};
+  async function remoteJSON(g, name) {
+    const f = g.files[name];
+    if (!f) return null;
     const text = f.truncated ? await (await fetch(f.raw_url, { cache: 'no-store' })).text() : f.content;
-    try { return JSON.parse(text).data || {}; } catch (e) { return {}; }
+    try { return JSON.parse(text); } catch (e) { return null; }
   }
+  const remoteData = async (g, name) => ((await remoteJSON(g, name)) || {}).data || {};
 
   let busy = null, again = false;
   async function sync(why) {
@@ -68,8 +71,16 @@
     busy = (async () => {
       status('Synchronizuję…');
       try {
-        const g = await findGist();
-        const remote = await remoteData(g), base = read(BASE, {}), local = snapshot();
+        const g = await findGist(), file = fileOf(), files = {};
+        // the list of profiles is shared by every device
+        let profilesChanged = false;
+        if (window.gtaProfiles) {
+          const rp = await remoteJSON(g, PFILE);
+          profilesChanged = window.gtaProfiles.merge(rp);
+          const mine = window.gtaProfiles.list();
+          if (!rp || JSON.stringify({ list: rp.list, gone: rp.gone }) !== JSON.stringify(mine)) files[PFILE] = { content: JSON.stringify(mine) };
+        }
+        const remote = await remoteData(g, file), base = read(BASE, {}), local = snapshot();
         const merged = {};
         let localChanged = false, remoteChanged = false;
         for (const k of KEYS) {
@@ -80,8 +91,9 @@
           if (!eq(m, l)) localChanged = true;
           if (!eq(m, r)) remoteChanged = true;
         }
-        if (remoteChanged) await gh('/gists/' + g.id, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: {
-          content: JSON.stringify({ version: 1, updated: new Date().toISOString(), data: merged }) } } }) });
+        if (remoteChanged || !g.files[file]) files[file] = { content: JSON.stringify({ version: 1, updated: new Date().toISOString(), data: merged }) };
+        if (Object.keys(files).length) await gh('/gists/' + g.id, { method: 'PATCH', body: JSON.stringify({ files }) });
+        if (profilesChanged && window.gtaToast) window.gtaToast('Profile zaktualizowane z innego urządzenia');
         for (const k of KEYS) write(k, merged[k]);
         write(BASE, merged);
         rawSet.call(ls, LAST, new Date().toISOString());
@@ -109,6 +121,7 @@
     rawRemove.call(this, k);
     if (this === ls && KEYS.includes(k) && ls.getItem(TOKEN)) { clearTimeout(timer); timer = setTimeout(() => sync('change'), 2500); }
   };
+  window.gtaSyncSoon = () => { if (ls.getItem(TOKEN)) { clearTimeout(timer); timer = setTimeout(() => sync('profiles'), 1500); } };
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') sync('visible');
     else if (timer) { clearTimeout(timer); timer = null; sync('hide'); }
