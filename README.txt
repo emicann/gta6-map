@@ -68,3 +68,8 @@ licznik w panelu liczy rzeczy, nie miejsca. "Nie ma tu tego" pokazuje tylko pozo
 tools/moves.json: rzeczy wpisane i jako easter egg, i jako spotkanie trafiają do jednej kategorii
 (postacie, zwierzęta i zdarzenia do spotkań; miejsca i przedmioty do easter eggów).
 tools/groups_extra.json: ręczne łączenia (aliasy, np. Dumpster Man = Dumpster Lawyer).
+
+QUESTY POBOCZNE
+quests.json z tools/build_quests.py: starty i kroki linii pobocznych (pozycje z Open GTA 6 Map,
+CC BY 4.0, opisy własne po polsku). Link #odhacz=<kategoria>:<id>,<id> odhacza podane punkty
+(działa też przez "Wklej link" w sekcji trasy).

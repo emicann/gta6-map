@@ -423,8 +423,8 @@
   // links open in Safari, not in the home-screen app: paste them here instead
   q('.rt-paste').onclick = () => {
     const t = (prompt('Wklej link trasy (z #trasa=…):') || '').trim(); if (!t) return;
-    const i = t.indexOf('#'); if (i < 0 || !/trasa=/.test(t)) return toast('To nie jest link do trasy');
-    linkRoute(t.slice(i));
+    const i = t.indexOf('#'); if (i < 0 || !/trasa=|odhacz=/.test(t)) return toast('To nie jest link do trasy');
+    if (/odhacz=/.test(t)) window.gtaTickLink(t.slice(i)); else linkRoute(t.slice(i));
   };
   q('.fold-show').onchange = e => { st.show = e.target.checked; save(); draw(); render(); };
   // found/unfound changes: refresh the ticks

@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>window.GTA_V='202612301926';</script>
+<script>window.GTA_V='202612302135';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -114,6 +114,7 @@
 .c-pin { background: #facc15; border: 2px solid #1f2937; border-radius: 4px; box-shadow: 0 1px 3px rgba(0,0,0,.5); color: #fff; font: 700 13px/16px system-ui; text-align: center; box-sizing: border-box; }
 .c-pin.round { background: #e879f9; border-color: #3b0764; border-radius: 50%; }
 .c-pin.net { background: #2dd4bf; border-color: #042f2e; }
+.c-pin.quest { background: #fafaf9; border-color: #92400e; border-width: 3px; }
 .c-pin::after { content: ''; position: absolute; inset: -12px; }  /* bigger invisible tap area */
 .c-pin.small { border-width: 1.5px; font-size: 10px; line-height: 11px; }
 .c-pin.sq.small { border-radius: 3px; }
@@ -307,7 +308,7 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
     <button class="primary rt-next" data-next hidden>▶ Następny przystanek</button>
     <div class="rt-list"></div>
     <button class="rt-clear" hidden>Usuń trasę</button>
-    <button class="rt-paste">🔗 Wklej link trasy</button>
+    <button class="rt-paste">🔗 Wklej link (trasa albo odhaczanie)</button>
   </div></div>
   </section>
   <div id="sb-status"></div>
@@ -437,13 +438,13 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
-<script src="profiles.js?v=202612301926"></script>
-<script src="sync.js?v=202612301926"></script>
-<script src="buildings.js?v=202612301926"></script>
-<script src="collectibles.js?v=202612301926"></script>
-<script src="savereminder.js?v=202612301926"></script>
-<script src="route.js?v=202612301926"></script>
-<script src="labels.js?v=202612301926"></script>
+<script src="profiles.js?v=202612302135"></script>
+<script src="sync.js?v=202612302135"></script>
+<script src="buildings.js?v=202612302135"></script>
+<script src="collectibles.js?v=202612302135"></script>
+<script src="savereminder.js?v=202612302135"></script>
+<script src="route.js?v=202612302135"></script>
+<script src="labels.js?v=202612302135"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {
