@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>window.GTA_V='202612301114';</script>
+<script>window.GTA_V='202612301118';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -234,6 +234,14 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
 .rt-float button { font: inherit; font-weight: 700; border: 0; border-radius: 8px; min-height: 44px; cursor: pointer; }
 .rf-next { background: #facc15; color: #111; padding: 0 14px; }
 .rf-prev { background: #334155; color: #fff; width: 44px; }
+.pf-chip { margin-top: 8px; font: inherit; font-size: 13px; font-weight: 600; background: #263142; color: var(--ink); border: 0; border-radius: 999px; padding: 6px 12px; min-height: 32px; cursor: pointer; }
+.pf-row { display: flex; gap: 6px; align-items: center; }
+.pf-row button { font: inherit; border: 0; border-radius: 8px; background: #1c2430; color: var(--ink); min-height: 42px; cursor: pointer; }
+.pf-use { flex: 1; text-align: left; padding: 0 12px; }
+.pf-row.on .pf-use { background: #334155; font-weight: 700; }
+.pf-use small { color: var(--muted); font-weight: 400; }
+.pf-ren, .pf-del { width: 44px; }
+.pf-add { font: inherit; font-weight: 600; width: 100%; min-height: 42px; border-radius: 8px; border: 1px dashed #475569; background: none; color: var(--ink); cursor: pointer; }
 </style>
 </head>
 <body class="preload">
@@ -241,7 +249,14 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
   <div class="sb-head">
     <h1>Mapa GTA 6</h1>
     <p>Ciemnoniebieskie budynki: odhaczaj te, w których już byłaś.</p>
+    <button id="profile-chip" class="pf-chip" title="Profile">👤</button>
   </div>
+  <section class="fold closed" data-fold="profiles">
+  <div class="fold-head">
+    <button class="fold-btn" aria-expanded="false"><span>👤 Profile</span><b></b><i class="chev">▾</i></button>
+  </div>
+  <div class="fold-body"><div class="controls" id="profiles"></div></div>
+  </section>
   <section class="fold" data-fold="buildings">
   <div class="fold-head">
     <input type="checkbox" class="fold-show" id="bshow" checked aria-label="Pokaż budynki na mapie">
@@ -417,12 +432,13 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
-<script src="sync.js?v=202612301114"></script>
-<script src="buildings.js?v=202612301114"></script>
-<script src="collectibles.js?v=202612301114"></script>
-<script src="savereminder.js?v=202612301114"></script>
-<script src="route.js?v=202612301114"></script>
-<script src="labels.js?v=202612301114"></script>
+<script src="profiles.js?v=202612301118"></script>
+<script src="sync.js?v=202612301118"></script>
+<script src="buildings.js?v=202612301118"></script>
+<script src="collectibles.js?v=202612301118"></script>
+<script src="savereminder.js?v=202612301118"></script>
+<script src="route.js?v=202612301118"></script>
+<script src="labels.js?v=202612301118"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {

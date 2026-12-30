@@ -49,3 +49,9 @@ TRASA PO ZNAJDŹKI
 route.js + roads.json: graf dróg z gtadb.org (CC BY 4.0), zbudowany przez tools/build_roads.py
 (tylko drogi dla aut, łańcuchy odcinków scalone). Przystanki w pobliżu linii A-B są ustawiane
 w kolejności o najmniejszym koszcie jazdy (najbliższy sąsiad + 2-opt, Dijkstra po grafie).
+
+PROFILE
+profiles.js: kilka osób na jednym urządzeniu. Aktywny profil trzyma dane pod zwykłymi kluczami,
+pozostałe czekają pod "gta6-p:<id>:<klucz>". Osobne są postępy, "nie ma tu tego", trasa,
+przypomnienie i synchronizacja (token). Przełączanie używa oryginalnych metod localStorage
+(skrypt ładuje się przed sync.js), więc nie uruchamia synchronizacji i nie miesza gistów.
