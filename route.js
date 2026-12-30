@@ -9,8 +9,14 @@
   const WATER = /ocean|gulf|bay|straits?|sound|lake|river|channel|lagoon|keys? waters|atlantic/i;
   const WIDTH = { 1: 5, 2: 10, 3: 18 };          // map units either side of the straight line
   const MAX_STOPS = 80;
-  let st = { from: '', to: '', width: 2, cats: ['scoop', 'styles', 'net'], stops: [], show: true };
-  try { st = Object.assign(st, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+  const ALL = ['scoop', 'styles', 'net', 'eggs', 'events', 'buildings'];
+  let st = { from: '', to: '', width: 2, cats: ALL.slice(), stops: [], show: true, v: 3 };
+  let saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; st = Object.assign(st, saved); } catch (e) {}
+  // older settings: everything is searched by default now, and routes are recalculated once
+  // (stops used to snap onto highways)
+  let stale = false;
+  if (localStorage.getItem(KEY) && (saved.v || 0) < 3) { st.cats = ALL.slice(); stale = st.stops.length > 0; st.v = 3; }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
   let hoods = [];
 
@@ -396,7 +402,7 @@
     sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
     render(); draw(false);
     // a route saved before street routing (or when it failed) is recalculated along the roads
-    if (st.stops.length && !(st.path && st.path.legs) && placeXY(st.from)) plan(true);
+    if (st.stops.length && (stale || !(st.path && st.path.legs)) && placeXY(st.from)) plan(true);
   }
   fetch('labels.json?v=' + (window.GTA_V || '')).then(r => r.json()).then(L => {
     hoods = L.hoods.filter(h => !WATER.test(h[0])).sort((a, b) => a[0].localeCompare(b[0]));
