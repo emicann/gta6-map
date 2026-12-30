@@ -43,3 +43,9 @@ Bez sklepów i restauracji
 - Z listy budynków pomijane są biznesy (sklepy, restauracje, bary, banki, sklepy z bronią,
   lombardy itp.): buildings.json → "skip". Wyszukuje je tools/find_shops.py (punkty biznesów
   z Open GTA 6 Map na obrysach budynków); nazwy w tools/removed_shops.json.
+
+
+TRASA PO ZNAJDŹKI
+route.js + roads.json: graf dróg z gtadb.org (CC BY 4.0), zbudowany przez tools/build_roads.py
+(tylko drogi dla aut, łańcuchy odcinków scalone). Przystanki w pobliżu linii A-B są ustawiane
+w kolejności o najmniejszym koszcie jazdy (najbliższy sąsiad + 2-opt, Dijkstra po grafie).

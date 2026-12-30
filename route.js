@@ -1,6 +1,6 @@
 // Route planner: from A to B, pick every unfound thing within a chosen distance of the way
 // and order the stops so the total trip is short (nearest neighbour, then 2-opt).
-// Distances are straight lines on the map, not along roads.
+// Stops near the straight line A-B are picked, then ordered and joined by driving along the gtadb road graph.
 (() => {
   const KEY = 'gta6-route-v1';
   const ll = (x, y) => L.latLng(-y, x);
@@ -54,7 +54,99 @@
     return path.slice(1, -1);
   }
 
-  function plan() {
+
+  // ---------- road graph (gtadb.org roads, CC BY 4.0), loaded on first use ----------
+  let R = null;
+  async function roads() {
+    if (R) return R;
+    const g = await (await fetch('roads.json?v=' + (window.GTA_V || ''))).json();
+    const n = g.nodes.length, adj = Array.from({ length: n }, () => []);
+    g.edges.forEach(([a, b, ow, c], i) => { adj[a].push(b, c, i, 1); if (!ow) adj[b].push(a, c, i, 0); });
+    // undirected components, to snap everything onto the network the start is on
+    const comp = new Int32Array(n).fill(-1), und = Array.from({ length: n }, () => []);
+    g.edges.forEach(([a, b]) => { und[a].push(b); und[b].push(a); });
+    for (let s = 0, k = 0; s < n; s++) if (comp[s] < 0) { const q = [s]; comp[s] = k; while (q.length) { const u = q.pop(); for (const v of und[u]) if (comp[v] < 0) { comp[v] = k; q.push(v); } } k++; }
+    const CELL = 4, grid = new Map();
+    g.nodes.forEach(([x, y], i) => { const k = Math.floor(x / CELL) + ',' + Math.floor(y / CELL); (grid.get(k) || grid.set(k, []).get(k)).push(i); });
+    function snap(p, onComp) {
+      for (let r = 0; r < 40; r++) {
+        let best = -1, bd = Infinity;
+        const cx = Math.floor(p.x / CELL), cy = Math.floor(p.y / CELL);
+        for (let i = cx - r; i <= cx + r; i++) for (let j = cy - r; j <= cy + r; j++) {
+          if (Math.max(Math.abs(i - cx), Math.abs(j - cy)) !== r) continue;
+          for (const v of grid.get(i + ',' + j) || []) {
+            if (onComp != null && comp[v] !== onComp) continue;
+            const dd = (g.nodes[v][0] - p.x) ** 2 + (g.nodes[v][1] - p.y) ** 2; if (dd < bd) { bd = dd; best = v; }
+          }
+        }
+        if (best >= 0 && Math.sqrt(bd) <= (r + 1) * CELL) return best;
+        if (best >= 0 && r > 2) return best;
+      }
+      return -1;
+    }
+    function dijkstra(src) {
+      const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), pe = new Int32Array(n).fill(-1);
+      const h = [[0, src]]; dist[src] = 0;
+      const push = it => { h.push(it); let i = h.length - 1; while (i) { const p = (i - 1) >> 1; if (h[p][0] <= h[i][0]) break; [h[p], h[i]] = [h[i], h[p]]; i = p; } };
+      const pop = () => { const top = h[0], last = h.pop(); if (h.length) { h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i;
+        if (l < h.length && h[l][0] < h[m][0]) m = l; if (r < h.length && h[r][0] < h[m][0]) m = r; if (m === i) break; [h[m], h[i]] = [h[i], h[m]]; i = m; } } return top; };
+      while (h.length) {
+        const [du, u] = pop(); if (du > dist[u]) continue;
+        const a = adj[u];
+        for (let k = 0; k < a.length; k += 4) { const v = a[k], nd = du + a[k + 1]; if (nd < dist[v]) { dist[v] = nd; prev[v] = u; pe[v] = a[k + 2] * 2 + a[k + 3]; push([nd, v]); } }
+      }
+      return { dist, prev, pe };
+    }
+    // node path -> points, using each edge's shape in the right direction
+    function shape(tree, to) {
+      const out = []; let v = to;
+      for (; tree.prev[v] >= 0; v = tree.prev[v]) {
+        const e = g.edges[tree.pe[v] >> 1], fwd = tree.pe[v] & 1, sh = [];
+        for (let i = 0; i < e[4].length; i += 2) sh.push([e[4][i], e[4][i + 1]]);
+        if (!fwd) sh.reverse();
+        out.push([g.nodes[v][0], g.nodes[v][1]], ...sh.reverse());
+      }
+      out.push([g.nodes[v][0], g.nodes[v][1]]);
+      return out.reverse();
+    }
+    map.attributionControl.addAttribution('Drogi do trasy: gtadb.org, CC BY 4.0');
+    return (R = { g, comp, snap, dijkstra, shape });
+  }
+
+  // order the stops by driving cost; ends fixed; cost matrix may be asymmetric (one-way streets)
+  function orderBy(M, k) {
+    const last = k - 1, left = []; for (let i = 1; i < last; i++) left.push(i);
+    const path = [0];
+    while (left.length) { const u = path[path.length - 1]; let bi = 0; left.forEach((v, i) => { if (M[u][v] < M[u][left[bi]]) bi = i; }); path.push(left.splice(bi, 1)[0]); }
+    path.push(last);
+    const cost = p => { let c = 0; for (let i = 1; i < p.length; i++) c += M[p[i - 1]][p[i]]; return c; };
+    let best = cost(path);
+    for (let improved = true, guard = 0; improved && guard < 30; guard++) {
+      improved = false;
+      for (let i = 1; i < path.length - 2; i++) for (let j = i + 1; j < path.length - 1; j++) {
+        const t = path.slice(0, i).concat(path.slice(i, j + 1).reverse(), path.slice(j + 1)), c = cost(t);
+        if (c < best - 1e-6) { path.splice(0, path.length, ...t); best = c; improved = true; }
+      }
+    }
+    return path;
+  }
+  async function roadPlan(a, b, pts) {
+    const r = await roads();
+    const sa = r.snap(a); if (sa < 0) return null;
+    const comp = r.comp[sa];
+    const all = [a, ...pts, b], sn = all.map((p, i) => i ? r.snap(p, comp) : sa);
+    const trees = sn.map(v => r.dijkstra(v));
+    const k = all.length, M = all.map((p, i) => all.map((q, j) => i === j ? 0 : (isFinite(trees[i].dist[sn[j]]) ? trees[i].dist[sn[j]] : 1e9)));
+    const ord = orderBy(M, k), path = [];
+    for (let t = 1; t < ord.length; t++) {
+      const i = ord[t - 1], j = ord[t];
+      path.push([all[i].x, all[i].y], ...r.shape(trees[i], sn[j]), [all[j].x, all[j].y]);
+    }
+    let len = 0; for (let i = 1; i < path.length; i++) len += Math.hypot(path[i][0] - path[i - 1][0], path[i][1] - path[i - 1][1]);
+    return { stops: ord.slice(1, -1).map(i => all[i]), path: path.map(([x, y]) => [+x.toFixed(2), +y.toFixed(2)]), km: len * 32 / 1000 };
+  }
+
+  async function plan() {
     const a = placeXY(st.from), b = placeXY(st.to) || a;
     if (!a) return toast('Wybierz, skąd jedziesz');
     if (!st.cats.length) return toast('Zaznacz, czego szukać');
@@ -66,7 +158,14 @@
     if (pts.length > MAX_STOPS) {           // keep the ones closest to the way
       pts.sort((p, q) => segDist(p, a, b) - segDist(q, a, b)); cut = pts.length - MAX_STOPS; pts = pts.slice(0, MAX_STOPS);
     }
-    st.stops = order(a, b, pts).map(p => ({ key: p.key, id: p.id, x: p.x, y: p.y, name: p.name }));
+    const btn = q('.rt-go'); btn.disabled = true; btn.textContent = 'Liczę trasę po ulicach…';
+    toast('Liczę trasę po ulicach…');
+    let res = null;
+    try { res = pts.length ? await roadPlan(a, b, pts) : null; } catch (e) { console.error(e); }
+    btn.disabled = false; btn.textContent = 'Wyznacz trasę';
+    const keep = p => ({ key: p.key, id: p.id, x: p.x, y: p.y, name: p.name });
+    if (res) { st.stops = res.stops.map(keep); st.path = res.path; st.km = res.km; }
+    else { st.stops = order(a, b, pts).map(keep); st.path = null; st.km = 0; }
     save(); draw(true); render();
     if (!st.stops.length) toast('Nic nie zostało po drodze. Spróbuj szerzej albo zaznacz więcej kategorii.');
     else if (cut) toast(`Za dużo naraz: wzięłam ${MAX_STOPS} najbliżej drogi, ${cut} pominęłam. Zawęź trasę albo kategorie.`);
@@ -78,9 +177,9 @@
     map.getContainer().classList.toggle('routing', !!(st.show && st.stops.length));
     if (!st.show || !st.stops.length) { map.removeLayer(layer); return; }
     const a = placeXY(st.from), b = placeXY(st.to) || a;
-    const line = [a, ...st.stops, b].filter(Boolean).map(p => ll(p.x, p.y));
-    L.polyline(line, { pane: 'route', color: '#0f172a', weight: 7, opacity: .55, interactive: false }).addTo(layer);
-    L.polyline(line, { pane: 'route', color: '#facc15', weight: 3.5, dashArray: '8 7', interactive: false }).addTo(layer);
+    const line = st.path ? st.path.map(([x, y]) => ll(x, y)) : [a, ...st.stops, b].filter(Boolean).map(p => ll(p.x, p.y));
+    L.polyline(line, { pane: 'route', color: '#0f172a', weight: 8, opacity: .6, interactive: false }).addTo(layer);
+    L.polyline(line, { pane: 'route', color: '#facc15', weight: 4, dashArray: st.path ? null : '8 7', interactive: false }).addTo(layer);
     const end = (p, t) => p && L.marker(ll(p.x, p.y), { pane: 'route', interactive: false,
       icon: L.divIcon({ className: 'rt-end', html: `<b>${t}</b>`, iconSize: [30, 30] }) }).addTo(layer);
     end(a, 'A'); if (st.to) end(b, 'B');
@@ -117,7 +216,7 @@
     sec.querySelectorAll('.rt-cat').forEach(c => c.checked = st.cats.includes(c.value));
     const left = st.stops.filter(s => !gone(s)).length;
     q('.fold-btn b').textContent = st.stops.length ? `${left} / ${st.stops.length}` : '';
-    q('.rt-list').innerHTML = st.stops.length ? `<p class="hint">${left ? `Zostało ${left} z ${st.stops.length} przystanków.` : 'Wszystko zaliczone! 🎉'} Linia jest prosta, nie po drogach: jedź mniej więcej wzdłuż niej.</p>` +
+    q('.rt-list').innerHTML = st.stops.length ? `<p class="hint">${left ? `Zostało ${left} z ${st.stops.length} przystanków.` : 'Wszystko zaliczone! 🎉'} ${st.path ? 'Trasa po ulicach, z uwzględnieniem jednokierunkowych. Ostatni kawałek do znajdźki bywa pieszo albo przez podwórko.' : 'Linia jest prosta, nie po drogach.'}</p>` +
       `<ol>${st.stops.map((s, i) => `<li class="${gone(s) ? 'done' : ''}"><button data-i="${i}" data-next><i style="background:${colourOf(s.key)}"></i>${esc(s.name)}</button></li>`).join('')}</ol>` : '';
     q('.rt-next').hidden = q('.rt-clear').hidden = !st.stops.length;
     q('.rt-list').querySelectorAll('button[data-i]').forEach(b => b.onclick = () => go(+b.dataset.i));
