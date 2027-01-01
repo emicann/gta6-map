@@ -419,6 +419,16 @@
   sec.querySelectorAll('.rt-cat').forEach(c => c.onchange = () => { st.cats = [...sec.querySelectorAll('.rt-cat:checked')].map(c => c.value); save(); });
   q('.rt-go').onclick = () => plan();
   q('.rt-next').onclick = () => next(1);
+  // the route is not synced: a link carries its places to another device or the home-screen app
+  q('.rt-copy').onclick = () => {
+    const left = (st.stops || []).filter(s => s.key && s.key !== 'buildings' && s.id && !gone(s));
+    if (!left.length) return toast('Najpierw wyznacz trasę');
+    const by = {}; left.forEach(s => (by[s.key] = by[s.key] || []).push(s.id));
+    const url = location.origin + location.pathname + '#trasa=' + Object.entries(by).map(([k, ids]) => k + ':' + ids.join(',')).join(';')
+      + (st.onlyTitle ? '&nazwa=' + encodeURIComponent(st.onlyTitle) : '');
+    const ok = () => toast(`Skopiowane: ${left.length} miejsc. Wklej w aplikacji przez „🔗 Wklej link”`);
+    if (navigator.clipboard) navigator.clipboard.writeText(url).then(ok, () => prompt('Skopiuj link:', url)); else prompt('Skopiuj link:', url);
+  };
   q('.rt-clear').onclick = () => { st.stops = []; save(); draw(); render(); };
   // links open in Safari, not in the home-screen app: paste them here instead
   q('.rt-paste').onclick = () => {
