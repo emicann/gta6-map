@@ -91,6 +91,9 @@ def landmark(x, y, text):
 import os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from when import tag as when_tag
+from cue import cue as cue_of
+PLX = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pl_extra.json'), encoding='utf-8')).items() if not k.startswith('_')}
+CUES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cues.json'))).items() if not k.startswith('_')}
 from groups import norm as group_norm
 EXTRA = {i: k for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_extra.json'))).items() for i in v}
 REFS = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'refs.json'), encoding='utf-8'))
@@ -111,15 +114,17 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
         if MOVES.get(i['id'], i['kind']) != kind: continue
         rnd = random.Random(int(hashlib.sha256(i['id'].encode()).hexdigest(), 16))
         a = rnd.uniform(0, 2 * math.pi); r = RADIUS * 0.7 * math.sqrt(rnd.random())
-        name = PL['names'].get(i['name'], i['name'])
-        desc = PL['items'].get(i['id'], {}).get('d') or i.get('description') or ''
+        x = PLX.get(i['id'], {})
+        name = x.get('n') or PL['names'].get(i['name'], i['name'])
+        desc = x.get('d') or PL['items'].get(i['id'], {}).get('d') or i.get('description') or ''
         s, sd = street(i['x'], i['y']); lm = landmark(i['x'], i['y'], f"{name} {i['name']} {desc} {i.get('description') or ''}")
         parts = ([f'przy ulicy {s}'] if sd < 1.5 else [f'niedaleko ulicy {s}'] if sd < 5 else []) + ([f'blisko: {lm}'] if lm else [])
         where = 'Szukaj ' + ', '.join(parts) + '.' if parts else 'Szukaj z dala od ulic, w terenie.'
         items.append([i['id'], round(i['x'] + r * math.cos(a), 2), round(i['y'] + r * math.sin(a), 2),
                       name, desc, place(i['x'], i['y']), where, PARTY.get(i['id'], ''), round(i['x'], 2), round(i['y'], 2),
                       ' · '.join(when_tag(i.get('description'))), EXTRA.get(i['id']) or group_norm(i['name']),
-                      ref_of(i) if i['kind'] == 'easteregg' else ''])
+                      ref_of(i) if i['kind'] == 'easteregg' else '',
+                      CUES.get(i['id'], cue_of(i.get('description')).replace('L', ''))])
     cnt = collections.Counter(x[11] for x in items)
     for x in items:
         if cnt[x[11]] < 2: x[11] = ''

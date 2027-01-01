@@ -37,7 +37,7 @@
   function setup(cat, data) {
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
-      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], when: a[10] || '', group: a[11] || '', ref: a[12] || '', cat }
+      ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], when: a[10] || '', group: a[11] || '', ref: a[12] || '', cue: a[13] || '', cat }
       : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], after: a[8] || '', cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
@@ -222,7 +222,9 @@
   const PARTY = { D: '👥 w dwójkę', SJ: '👤 pojedynczo (Jason)', SL: '👤 pojedynczo (Lucia)', J: '👤 Jason (sam albo z Lucią)',
     L: '👤 Lucia (sama albo z Jasonem)', S: '👤 pojedynczo (dowolna postać)' };
   const partyLine = s => `<div class="sp-party">${PARTY[s.party] || '👥/👤 nie wiadomo, czy w dwójkę, czy pojedynczo'}</div>`
-    + (s.when ? `<div class="sp-party">${esc(s.when)}</div>` : '');
+    + (s.when ? `<div class="sp-party">${esc(s.when)}</div>` : '')
+    + (s.cue === 'S' ? '<div class="sp-party">🔊 Najpierw to usłyszysz (w grze ikona dźwięku)</div>'
+      : s.cue === 'L' ? '<div class="sp-party">👀 Nic nie słychać: trzeba wypatrzyć i się przyjrzeć</div>' : '');
   // exact spots: the selected item (red) and, after hint 3, its other known places (orange)
   const exactLayer = L.layerGroup().addTo(map);
   const dot = (x, y, cls) => L.marker(ll(x, y), { interactive: false, keyboard: false, zIndexOffset: 1000,
