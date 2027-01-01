@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta http-equiv="Cache-Control" content="no-cache">
-<script>window.GTA_V='202701011509';</script>
+<script>window.GTA_V='202701011912';</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -125,6 +125,14 @@
 .sp-more { color: var(--muted); font-size: 12px; margin: 10px 0 4px; }
 .sp-other { display: block; width: 100%; text-align: left; font: inherit; font-size: 13px; background: none; color: var(--ink); border: 0; border-top: 1px solid var(--line); padding: 8px 2px; cursor: pointer; }
 .c-note { color: var(--muted); font-size: 12px; line-height: 1.35; }
+.c-list { display: flex; flex-direction: column; gap: 2px; margin-top: 6px; }
+.cl-head { display: flex; align-items: center; gap: 8px; margin: 10px 0 2px; }
+.cl-head b { font-size: 14px; } .cl-head small { color: var(--muted); font-size: 12px; }
+.cl-route { margin-left: auto; padding: 5px 9px; font-size: 13px; border-radius: 8px; }
+.cl-item { display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 7px 8px; font-size: 14px; background: transparent; border: 0; border-radius: 6px; color: inherit; }
+.cl-item:hover { background: rgba(255,255,255,.06); } .cl-item i { font-style: normal; width: 14px; flex: none; color: var(--muted); }
+.cl-secret { display: block; color: var(--muted); font-size: 12px; padding: 2px 8px; }
+.cl-item.done { color: var(--muted); } .cl-item.done i { color: #16a34a; }
 .sp-desc { margin: 0 0 8px; font-size: 13px; line-height: 1.4; }
 .sp-shot { display: block; width: 100%; border-radius: 6px; margin-bottom: 8px; }
 /* the whole sidebar scrolls (the collectible sections sit below the controls) */
@@ -438,13 +446,13 @@ body.has-rt-float .toast { bottom: calc(max(14px, env(safe-area-inset-bottom)) +
     history.replaceState(null, '', `#${+map.getZoom().toFixed(2)}/${Math.round(c.lng)}/${Math.round(-c.lat)}`);
   });
 </script>
-<script src="profiles.js?v=202701011509"></script>
-<script src="sync.js?v=202701011509"></script>
-<script src="buildings.js?v=202701011509"></script>
-<script src="collectibles.js?v=202701011509"></script>
-<script src="savereminder.js?v=202701011509"></script>
-<script src="route.js?v=202701011509"></script>
-<script src="labels.js?v=202701011509"></script>
+<script src="profiles.js?v=202701011912"></script>
+<script src="sync.js?v=202701011912"></script>
+<script src="buildings.js?v=202701011912"></script>
+<script src="collectibles.js?v=202701011912"></script>
+<script src="savereminder.js?v=202701011912"></script>
+<script src="route.js?v=202701011912"></script>
+<script src="labels.js?v=202701011912"></script>
 <script>
 // collapsible panel sections; open/closed state kept per section
 (() => {

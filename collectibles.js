@@ -13,7 +13,7 @@
     { key: 'net', file: 'net.json', title: '📱 Znajdźki z neta', colour: '#2dd4bf', shape: 'round net',
       store: 'gta6-net-found-v1', uiStore: 'gta6-net-ui-v1', done: 'Sprawdzone', notDone: 'jeszcze nie sprawdzone', doneMeta: 'sprawdzone',
       nextLabel: 'Najbliższe niesprawdzone', allDone: 'Wszystkie znajdźki z neta sprawdzone! 🎉' },
-    { key: 'quests', file: 'quests.json', title: '📜 Questy poboczne', colour: '#f5f5f4', shape: 'round quest',
+    { key: 'quests', file: 'quests.json', title: '📜 Questy poboczne', colour: '#f5f5f4', shape: 'round quest', list: true,
       store: 'gta6-quests-found-v1', uiStore: 'gta6-quests-ui-v1', done: 'Zrobione', notDone: 'jeszcze nie zrobione', doneMeta: 'zrobione',
       nextLabel: 'Najbliższy niezrobiony', allDone: 'Wszystkie questy poboczne zrobione! 🎉' },
     // area: the file holds only a blurred centre; the real spot is somewhere inside the circle
@@ -38,7 +38,7 @@
     cat.radius = data.radius || 5;
     const S = data.items.map(a => cat.area
       ? { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], district: a[5], where: a[6], party: a[7], ex: a[8], ey: a[9], when: a[10] || '', group: a[11] || '', ref: a[12] || '', cat }
-      : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], cat });
+      : { id: a[0], x: a[1], y: a[2], name: a[3], desc: a[4], shot: a[5], who: a[6], approx: a[7], after: a[8] || '', cat });
     const ids = new Set(S.map(s => s.id));
     cat.items = S;
     cat.found = new Set(load(cat.store, []).filter(id => ids.has(id)));
@@ -49,6 +49,8 @@
     cat.miss = new Set(cat.area ? load(cat.missStore, []).filter(id => ids.has(id)) : []);
     cat.saveMiss = () => { try { localStorage.setItem(cat.missStore, JSON.stringify([...cat.miss])); } catch (e) { toast('Nie udało się zapisać'); } };
     cat.gone = id => cat.found.has(id) || cat.miss.has(id);
+    // a later step of a quest line stays secret until the step before it is done
+    cat.locked = s => !!(s.after && !cat.found.has(s.after) && !cat.found.has(s.id));
     cat.saveUi = () => { try { localStorage.setItem(cat.uiStore, JSON.stringify(cat.ui)); } catch (e) {} };
     // one thing seen in many places (same group): meeting it once ticks every place
     const byGroup = new Map(); S.forEach(s => { if (s.group) (byGroup.get(s.group) || byGroup.set(s.group, []).get(s.group)).push(s); });
@@ -78,7 +80,7 @@
       <div class="checks">
         <label><input type="checkbox" class="c-hide"> Ukryj ${cat.doneMeta.replace(/y$/, 'e')}${cat.area ? ' i puste' : ''}</label>${cat.area ? '<p class="hint c-miss"></p>' : ''}
       </div>
-      <button class="primary c-next" style="background:${cat.colour}">${cat.nextLabel}</button></div></div>`;
+      <button class="primary c-next" style="background:${cat.colour}">${cat.nextLabel}</button>${cat.list ? '<div class="c-list"></div>' : ''}</div></div>`;
     box.appendChild(sec);
     if (window.gtaFold) window.gtaFold(sec);
     const q = s => sec.querySelector(s);
@@ -115,7 +117,7 @@
         color: cat.colour, weight: 1.5, dashArray: '4 4', fillColor: cat.colour, fillOpacity: 0.1 });
       markerOf.set(s.id, m);
     });
-    cat.visible = s => cat.ui.show && !(cat.ui.hideFound && cat.gone(s.id));
+    cat.visible = s => cat.ui.show && !cat.locked(s) && !(cat.ui.hideFound && cat.gone(s.id));
     cat.clustered = () => cat.area && map.getZoom() < CLUSTER_BELOW;
     function buildClusters() {
       clusters.clearLayers();
@@ -154,7 +156,37 @@
       if (q('.c-miss')) q('.c-miss').textContent = cat.miss.size ? `🚫 ${cat.miss.size} sprawdzonych miejsc bez niczego (szare kropki)` : '';
       q('.c-bar').style.width = (cat.area ? 100 * cat.thingsDone() / cat.things() : 100 * cat.found.size / S.length) + '%';
       q('.c-show').checked = cat.ui.show; sec.classList.toggle('off', !cat.ui.show); q('.c-hide').checked = cat.ui.hideFound;
+      if (cat.list) renderList();
     };
+    // a list by chapter: tap a name to see it on the map, 🧭 for a route through what is left in that chapter
+    function renderList() {
+      const groups = new Map();
+      S.forEach(s => { const ch = (s.who || '').split(' · ')[0] || 'inne'; (groups.get(ch) || groups.set(ch, []).get(ch)).push(s); });
+      q('.c-list').innerHTML = [...groups].map(([ch, list], gi) => {
+        const secret = list.filter(s => cat.locked(s)).length;
+        list = list.filter(s => !cat.locked(s));
+        const left = list.filter(s => !cat.found.has(s.id)).length;
+        if (!list.length) return `<div class="cl-head"><b>${esc(ch[0].toUpperCase() + ch.slice(1))}</b></div><small class="cl-secret">🔒 ukryte kroki: ${secret}</small>`;
+        return `<div class="cl-head"><b>${esc(ch[0].toUpperCase() + ch.slice(1))}</b><small>${list.length - left} / ${list.length}</small>`
+          + (left ? `<button class="cl-route" data-g="${gi}">🧭 Trasa (${left})</button>` : '<small>✓ wszystko</small>') + '</div>'
+          + list.map(s => `<button class="cl-item${cat.found.has(s.id) ? ' done' : ''}" data-id="${esc(s.id)}"><i>${cat.found.has(s.id) ? '✓' : '○'}</i>${esc(s.name)}</button>`).join('')
+        + (secret ? `<small class="cl-secret">🔒 ukryte dalsze kroki: ${secret} (pokażą się po zrobieniu poprzednich)</small>` : '');
+      }).join('');
+      const gl = [...groups.values()].map(l => l.filter(s => !cat.locked(s)));
+      q('.c-list').querySelectorAll('.cl-item').forEach(b => b.onclick = () => {
+        const s = S.find(s => s.id === b.dataset.id);
+        if (!cat.ui.show) { cat.ui.show = true; cat.saveUi(); cat.refresh(); }
+        const sb = document.getElementById('sidebar'), tg = document.getElementById('sbtoggle');
+        if (innerWidth < 900 && sb && tg && sb.classList.contains('open')) tg.click();
+        setTimeout(() => select(s, true), 280);
+      });
+      q('.c-list').querySelectorAll('.cl-route').forEach(b => b.onclick = () => {
+        const list = gl[+b.dataset.g].filter(s => !cat.found.has(s.id));
+        if (!window.gtaRouteThrough) return;
+        if (!cat.ui.show) { cat.ui.show = true; cat.saveUi(); cat.refresh(); }
+        window.gtaRouteThrough(list.map(s => ({ key: cat.key, id: s.id })), 'questy: ' + b.closest('.cl-head').querySelector('b').textContent.toLowerCase());
+      });
+    }
     q('.c-show').onchange = e => { cat.ui.show = e.target.checked; cat.saveUi(); cat.refresh(); };
     q('.c-hide').onchange = e => { cat.ui.hideFound = e.target.checked; cat.saveUi(); cat.refresh(); };
     q('.c-next').onclick = () => nearest(cat);
@@ -313,7 +345,7 @@
   function nearest(cat, from) {
     const c = from ? { x: from.x, y: from.y } : (p => ({ x: p.lng, y: -p.lat }))(map.getCenter());
     let best, bd = Infinity;
-    cat.items.forEach(s => { if (s === from || cat.gone(s.id)) return; const d = (s.x - c.x) ** 2 + (s.y - c.y) ** 2; if (d < bd) { bd = d; best = s; } });
+    cat.items.forEach(s => { if (s === from || cat.gone(s.id) || cat.locked(s)) return; const d = (s.x - c.x) ** 2 + (s.y - c.y) ** 2; if (d < bd) { bd = d; best = s; } });
     if (best) { if (!cat.ui.show) { cat.ui.show = true; cat.saveUi(); cat.refresh(); } select(best, true); }
     else toast(cat.allDone);
   }
@@ -327,7 +359,7 @@
     CATS.forEach(cat => {
       if (!cat.items || !cat.ui.show || (cat.area && cat.clustered())) return;
       cat.items.forEach(s => {
-        if (cat.ui.hideFound && cat.gone(s.id)) return;
+        if (cat.locked(s) || (cat.ui.hideFound && cat.gone(s.id))) return;
         const q = map.latLngToContainerPoint(ll(s.x, s.y)), d = (q.x - p.x) ** 2 + (q.y - p.y) ** 2;
         if (d < bd) { bd = d; best = s; }
       });
@@ -354,7 +386,7 @@
     // for the route planner
     cats: () => CATS.filter(c => c.items).map(c => ({ key: c.key, title: c.title, colour: c.colour })),
     open: (key, id) => { const c = CATS.find(c => c.key === key), s = c && c.items.find(s => s.id === id); if (s) select(s, true); },
-    left: keys => CATS.filter(c => c.items && c.gone && keys.includes(c.key)).flatMap(c => c.items.filter(s => !c.gone(s.id))
+    left: keys => CATS.filter(c => c.items && c.gone && keys.includes(c.key)).flatMap(c => c.items.filter(s => !c.gone(s.id) && !c.locked(s))
       .map(s => ({ key: c.key, id: s.id, x: s.x, y: s.y, name: c.area ? (c.label || c.title) : s.name }))),
     item: (key, id) => { const c = CATS.find(c => c.key === key), s = c && c.items && c.items.find(s => s.id === id);
       return s ? { key, id, x: s.x, y: s.y, name: c.area ? (c.label || c.title) : s.name, miss: !!(c.miss && c.miss.has(id)) } : null; },
