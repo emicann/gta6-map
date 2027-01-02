@@ -79,5 +79,5 @@ sh tools/update_areas.sh <katalog roboczy>: pobiera najnowsze Open GTA 6 Map, do
 i events.json (dane gtadb są w tools/src/gtadb). Linie NEW: to nowe miejsca bez polskiego opisu:
 wpisz je do tools/pl_extra.json ({"id": {"n": nazwa, "d": opis}}) i uruchom skrypt jeszcze raz.
 🔊 "najpierw usłyszysz" (pole 14): tools/cue.py z opisu, ręczne poprawki w tools/cues.json.
-Niepewne spotkania (tools/extra_events.json): brakujące w otwartych danych, miejsce ustalone z opisu
+Niepewne spotkania i easter eggi (tools/extra_events.json, tools/extra_eggs.json): brakujące w otwartych danych, miejsce ustalone z opisu
 w innym poradniku (np. gta6encounters.com), opisy własne; w dymku oznaczone "⚠️ Niepewne".
