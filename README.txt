@@ -75,7 +75,7 @@ CC BY 4.0, opisy własne po polsku). Link #odhacz=<kategoria>:<id>,<id> odhacza 
 (działa też przez "Wklej link" w sekcji trasy).
 
 CODZIENNA AKTUALIZACJA SPOTKAŃ I EASTER EGGÓW
-sh tools/update_areas.sh <katalog roboczy>: pobiera najnowsze Open GTA 6 Map, przebudowuje eggs.json
+sh tools/update_areas.sh <katalog roboczy>: pobiera najnowsze Open GTA 6 Map, dopisuje nowe kontenery SCOOP, przebudowuje eggs.json
 i events.json (dane gtadb są w tools/src/gtadb). Linie NEW: to nowe miejsca bez polskiego opisu:
 wpisz je do tools/pl_extra.json ({"id": {"n": nazwa, "d": opis}}) i uruchom skrypt jeszcze raz.
 🔊 "najpierw usłyszysz" (pole 14): tools/cue.py z opisu, ręczne poprawki w tools/cues.json.

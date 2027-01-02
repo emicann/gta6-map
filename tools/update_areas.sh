@@ -8,6 +8,7 @@ rm -rf "$W/ogm"; git clone -q --depth 1 https://github.com/fbritoferreira/gta6 "
 for f in search sections roads; do gzip -dc "$(dirname "$0")/src/gtadb/$f.json.gz" > "$W/gtadb/$f.json"; done
 python3 -c "import json,sys; print('\\n'.join(i[0] for f in ('eggs','events') for i in json.load(open(sys.argv[1]+'/../'+f+'.json'))['items']))" "$(dirname "$0")" > "$W/old_ids"
 python3 "$(dirname "$0")/build_areas.py" --ogm "$W/ogm/public/data" --gtadb "$W/gtadb" --out "$(dirname "$0")/.."
+(cd "$(dirname "$0")/.." && python3 tools/update_scoop.py "$W/ogm/public")
 python3 - "$W/ogm/public/data" "$(dirname "$0")" "$W/old_ids" <<'PY'
 import json, sys
 L = json.load(open(sys.argv[1] + '/locations.json')); PL = json.load(open(sys.argv[1] + '/l10n-pl.json'))
