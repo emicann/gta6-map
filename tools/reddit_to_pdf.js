@@ -29,6 +29,20 @@ const log = text => {
   console.log(text);
   fs.appendFileSync(path.join(__dirname, 'reddit_to_pdf.log'), `${new Date().toLocaleString()}  ${text}\n`);
 };
+const MINUTE = 60000;
+// Reddit's last answer to opening a page. Chromium throws on an error answer
+// without a body, so the status has to be picked up on the side.
+let last = {};
+const watch = page => page.on('response', res => {
+  if (res.request().isNavigationRequest() && res.frame() === page.mainFrame()) last = { status: res.status(), headers: res.headers() };
+});
+// Wait as long as Reddit asks, or longer each time if it doesn't say.
+async function backOff(times) {
+  const asked = Number(last.headers?.['retry-after'] || last.headers?.['x-ratelimit-reset']) || 0;
+  const minutes = Math.min(30, Math.max(asked / 60, [1, 2, 5, 10, 15][times] || 15));
+  log(`Reddit refused (${last.status || 'no answer'}). Waiting ${Math.ceil(minutes)} min, then going on by itself...`);
+  await sleep(minutes * MINUTE);
+}
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -36,6 +50,7 @@ const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '
 async function openFeed(page, feed, ask) {
   for (let tries = 0; ; tries++) {
     let problem;
+    last = {};
     try {
       await page.goto(`${link.origin}/r/${sub}/${feed}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.locator('shreddit-post').first().waitFor({ state: 'attached', timeout: 20000 });
@@ -44,7 +59,8 @@ async function openFeed(page, feed, ask) {
       const text = (await page.locator('body').innerText().catch(() => '')).trim().replace(/\s+/g, ' ').slice(0, 200);
       problem = `No posts at ${page.url()} - the page says: ${text || e.message.split('\n')[0]}`;
     }
-    if (!ask || tries === 3 || !process.stdin.isTTY) throw new Error(problem);
+    if (last.status === 429 && tries < 5) { await backOff(tries); continue; }
+    if (!ask || tries >= 3 || !process.stdin.isTTY) throw new Error(problem);
     log(problem);
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     await rl.question('In the browser window, log in or pass the check until you see Reddit. Then press Enter here. ');
@@ -142,21 +158,13 @@ function extract({ source, base }) {
 
 async function readPost(page, blank, permalink) {
   const base = link.origin + permalink;
-  for (let tries = 0; tries < 3; tries++) {
-    const res = await page.goto(base, { waitUntil: 'commit', timeout: 60000 });
-    if (res.status() === 429) {
-      log('Reddit asks to slow down, waiting a minute...');
-      await sleep(60000);
-      continue;
-    }
-    let post = await blank.evaluate(extract, { source: await res.text(), base });
-    if (!post) {
-      await page.locator('shreddit-post').first().waitFor({ state: 'attached', timeout: 20000 });
-      post = await blank.evaluate(extract, { source: await page.content(), base });
-    }
-    return post;
-  }
-  throw new Error('Reddit keeps asking to slow down');
+  last = {};
+  const res = await page.goto(base, { waitUntil: 'commit', timeout: MINUTE });
+  if (!res.ok()) throw new Error(`Reddit answered ${res.status()}`);
+  const post = await blank.evaluate(extract, { source: await res.text(), base });
+  if (post) return post;
+  await page.locator('shreddit-post').first().waitFor({ state: 'attached', timeout: 20000 });
+  return blank.evaluate(extract, { source: await page.content(), base });
 }
 
 const anchor = permalink => `p-${permalink.split('/')[4]}`;
@@ -194,6 +202,7 @@ ${posts.map(article).join('\n')}</body></html>`;
   try {
     const page = browser.pages()[0] || await browser.newPage();
     const blank = await browser.newPage();
+    watch(page);
     await page.bringToFront();
     const store = path.join(__dirname, `${sub}.json`);
     const data = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, 'utf8')) : { complete: false, posts: {} };
@@ -224,16 +233,30 @@ ${posts.map(article).join('\n')}</body></html>`;
     data.complete = false;
     // Pictures aren't needed until the PDF is made.
     await page.route(/redd\.it|redditmedia\.com/, r => r.abort());
-    for (let i = 0, inRow = 0; i < todo.length && inRow < 5; i++) {
+    const queue = [...todo];
+    const retried = new Set();
+    let pause = 1500; // go easy on Reddit
+    for (let refused = 0, done = 0; queue.length;) {
+      const l = queue.shift();
       try {
-        data.posts[todo[i]] = { ...await readPost(page, blank, todo[i]), permalink: todo[i] };
-        inRow = 0;
+        data.posts[l] = { ...await readPost(page, blank, l), permalink: l };
+        refused = 0;
+        if (++done % 20 === 0) { keep(); log(`Read ${done} of ${todo.length}`); }
       } catch (e) {
-        log(`Could not read ${todo[i]}: ${e.message.split('\n')[0]}`);
-        if (++inRow === 5) log('Five in a row failed, so Reddit is probably refusing. Run this again later to continue.');
+        if (last.status === 404 || retried.has(l) && last.status !== 429) {
+          log(`Could not read ${l}: ${e.message.split('\n')[0]}`);
+        } else {
+          queue.push(l); // try it once more at the end
+          retried.add(l);
+        }
+        if (last.status !== 404) {
+          if (refused === 6) { log('Reddit keeps refusing. Run this again in a few hours to continue.'); break; }
+          keep();
+          await backOff(refused++);
+          pause = Math.min(pause * 1.5, 8000);
+        }
       }
-      if ((i + 1) % 20 === 0) { keep(); log(`Read ${i + 1} of ${todo.length}`); }
-      await sleep(500); // go easy on Reddit
+      await sleep(pause);
     }
     const posts = Object.values(data.posts);
     data.complete = todo.every(l => data.posts[l]);
