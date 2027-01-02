@@ -13,7 +13,8 @@
 // --headed opens a visible browser: use it if Reddit asks for a check.
 // --login also opens Reddit's login page first and waits for you to log in. The
 // login is kept in the folder reddit-profile next to this script, so treat that
-// folder like a password; delete it to log out.
+// folder like a password; delete it to log out. --saved-login uses that login
+// again without asking.
 const fs = require('fs');
 const path = require('path');
 const readline = require('readline/promises');
@@ -21,11 +22,12 @@ const { chromium } = require('playwright');
 
 const args = process.argv.slice(2);
 const login = args.includes('--login');
-const headed = login || args.includes('--headed');
+const profile = login || args.includes('--saved-login');
+const headed = profile || args.includes('--headed');
 const all = args.includes('--all');
 const [url, name] = args.filter(a => !a.startsWith('--'));
 if (!url) {
-  console.error('Usage: node save_reddit_post.js <url> [output name] [--all] [--login] [--headed]');
+  console.error('Usage: node save_reddit_post.js <url> [output name] [--all] [--login | --saved-login] [--headed]');
   process.exit(2);
 }
 
@@ -152,11 +154,11 @@ async function saveAll(page, wait) {
 
 (async () => {
   const view = { viewport: { width: 1000, height: 1200 }, deviceScaleFactor: 2 };
-  const browser = login
+  const browser = profile
     ? await chromium.launchPersistentContext(path.join(__dirname, 'reddit-profile'), { headless: false, ...view })
     : await chromium.launch({ headless: !headed });
   try {
-    const page = login ? browser.pages()[0] || await browser.newPage() : await browser.newPage(view);
+    const page = profile ? browser.pages()[0] || await browser.newPage() : await browser.newPage(view);
     if (login) {
       await page.goto(`${new URL(url).origin}/login/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
       const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
