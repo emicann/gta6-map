@@ -10,7 +10,7 @@
   // per-person keys; layout preferences (panel sections, labels, filters) stay shared
   // (the sync token and gist id belong to the device: every profile syncs through the same private gist,
   //  each into its own file; only the last-sync state is per profile)
-  const PERSONAL = /^gta6-(buildings-|visited-v1|[a-z]+-found-v1|[a-z]+-miss-v1|route-v1|save-reminder-v1|sync-base|sync-last)/;
+  const PERSONAL = /^gta6-(buildings-|visited-v1|[a-z]+-found-v1|[a-z]+-miss-v1|[a-z]+-tried-v1|route-v1|save-reminder-v1|sync-base|sync-last)/;
   const DEVICE = ['gta6-sync-token', 'gta6-sync-gist'];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let meta;

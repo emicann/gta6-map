@@ -48,6 +48,10 @@
     cat.missStore = cat.store.replace('-found-', '-miss-');
     cat.miss = new Set(cat.area ? load(cat.missStore, []).filter(id => ids.has(id)) : []);
     cat.saveMiss = () => { try { localStorage.setItem(cat.missStore, JSON.stringify([...cat.miss])); } catch (e) { toast('Nie udało się zapisać'); } };
+    // "not met": went there, nothing happened this time; the place stays in play (other time, other character)
+    cat.triedStore = cat.store.replace('-found-', '-tried-');
+    cat.tried = new Set(cat.area ? load(cat.triedStore, []).filter(id => ids.has(id)) : []);
+    cat.saveTried = () => { try { localStorage.setItem(cat.triedStore, JSON.stringify([...cat.tried])); } catch (e) { toast('Nie udało się zapisać'); } };
     cat.gone = id => cat.found.has(id) || cat.miss.has(id);
     // a later step of a quest line stays secret until the step before it is done
     cat.locked = s => !!(s.after && !cat.found.has(s.after) && !cat.found.has(s.id));
@@ -94,8 +98,10 @@
     const markerOf = new Map();
     // areas: a small dot per item; the circle is drawn only for the selected one
     const dotR = () => map.getZoom() < 5 ? 4 : 6;
-    const dotStyle = (done, miss) => miss
+    const dotStyle = (done, miss, tried) => miss
       ? { color: '#0f172a', weight: 1.5, fillColor: '#64748b', fillOpacity: 0.55 }
+      : tried && !done
+      ? { color: '#fff', weight: 2, dashArray: '3 2', fillColor: cat.colour, fillOpacity: 0.45 }
       : done
       ? { color: '#fff', weight: 1.5, fillColor: '#16a34a', fillOpacity: 0.9 }
       : { color: '#0f172a', weight: 1.5, fillColor: cat.colour, fillOpacity: 0.95 };
@@ -146,14 +152,16 @@
         const done = cat.found.has(s.id);
         if (!cat.visible(s)) return;
         const m = markerOf.get(s.id);
-        if (cat.area) { m.setStyle(dotStyle(done, cat.miss.has(s.id))); m.setRadius(dotR()); } else m.setIcon(icon(done));
+        if (cat.area) { m.setStyle(Object.assign({ dashArray: null }, dotStyle(done, cat.miss.has(s.id), cat.tried.has(s.id)))); m.setRadius(dotR()); } else m.setIcon(icon(done));
         layer.addLayer(m);
         if (s.ring) layer.addLayer(s.ring);
       });
       if (cat.ui.show) { layer.addTo(map); clusters.addTo(map); } else { map.removeLayer(layer); map.removeLayer(clusters); }
       if (cat.ui.show) layer.addTo(map); else map.removeLayer(layer);
       q('.c-count').textContent = cat.area ? `${cat.thingsDone()} / ${cat.things()}` : `${cat.found.size} / ${S.length}`;
-      if (q('.c-miss')) q('.c-miss').textContent = cat.miss.size ? `🚫 ${cat.miss.size} sprawdzonych miejsc bez niczego (szare kropki)` : '';
+      if (q('.c-miss')) { const nt = [...cat.tried].filter(id => !cat.found.has(id)).length;
+        q('.c-miss').textContent = [cat.miss.size ? `🚫 ${cat.miss.size} sprawdzonych miejsc bez niczego (szare kropki)` : '',
+          nt ? `🤷 ${nt} jeszcze nie spotkanych (kropki z przerywaną obwódką)` : ''].filter(Boolean).join(' · '); }
       q('.c-bar').style.width = (cat.area ? 100 * cat.thingsDone() / cat.things() : 100 * cat.found.size / S.length) + '%';
       q('.c-show').checked = cat.ui.show; sec.classList.toggle('off', !cat.ui.show); q('.c-hide').checked = cat.ui.hideFound;
       if (cat.list) renderList();
@@ -272,11 +280,12 @@
   const selCircle = L.circle([0, 0], { radius: 1, renderer: areaRenderer, interactive: false });
   map.on('popupclose', () => map.removeLayer(selCircle));
   function selectArea(s, fly, others, d, done) {
-    const miss = s.cat.miss.has(s.id);
+    const miss = s.cat.miss.has(s.id), tried = !done && !miss && s.cat.tried.has(s.id);
     const cat = s.cat, sib = siblings(s), sibLeft = sib.filter(o => !cat.miss.has(o.id));
     selCircle.setLatLng(ll(s.x, s.y)).setRadius(cat.radius).setStyle(cat.areaStyle(done)).addTo(map);
     d.innerHTML = `<div class="bp-title">${esc(done ? s.name : cat.label)}</div>
-      <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : miss ? '🚫 sprawdzone, nic tu nie było' : cat.notDone}</div>
+      <div class="bp-meta">${esc(s.district || '')} · ${done ? cat.doneMeta : miss ? '🚫 sprawdzone, nic tu nie było' : tried ? '🤷 byłaś tu, jeszcze nie spotkane' : cat.notDone}</div>
+      ${tried ? '<div class="sp-party">Spróbuj o innej porze dnia, inną postacią albo w dwójkę / pojedynczo.</div>' : ''}
       ${partyLine(s)}
       ${done && s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}
       ${done && s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}
@@ -289,7 +298,8 @@
       ${done ? '' : `<button class="sp-hint sp-h4" hidden>Podpowiedź 4: co to jest</button>
       <div class="sp-what" hidden><b>${esc(s.name)}</b>${s.desc ? `<p class="sp-desc">${esc(s.desc)}</p>` : ''}${s.ref ? `<p class="sp-desc sp-ref">🎬 <b>Nawiązanie:</b> ${esc(s.ref)}</p>` : ''}</div>`}
       <button class="bp-main ${done ? 'is-done' : ''}" style="${done ? '' : 'background:' + cat.colour}">${done ? '✓ ' + cat.done + ' (odznacz)' : cat.done}</button>
-      ${done ? '' : `<button class="sp-miss${miss ? ' on' : ''}">${miss ? '↩ Jednak może tu być (cofnij „nie ma”)' : '🚫 Nie ma tu tego'}</button>`}
+      ${done || miss ? '' : `<button class="sp-miss sp-tried${tried ? ' on' : ''}">${tried ? '↩ Cofnij „nie spotkane”' : '🤷 Nie spotkane (spróbuję jeszcze)'}</button>`}
+      ${done ? '' : `<button class="sp-miss sp-nothere${miss ? ' on' : ''}">${miss ? '↩ Jednak może tu być (cofnij „nie ma”)' : '🚫 Nie ma tu tego'}</button>`}
       <button class="bp-next">${cat.nextLabel} →</button>
       ${others.length ? `<div class="sp-more">Tu jest też:</div>${others.slice(0, 6).map((o, i) => `<button class="sp-other" data-i="${i}">${esc(shownName(o))}${o.cat.found.has(o.id) ? ' ✓' : ''}</button>`).join('')}` : ''}`;
     const q = sel => d.querySelector(sel);
@@ -318,7 +328,12 @@
       const o = others[+b.dataset.i]; select(o, false, [s, ...others.filter(x => x !== o)]);
     }));
     q('.bp-main').onclick = () => setTimeout(() => toggle(s));
-    if (q('.sp-miss')) q('.sp-miss').onclick = () => setTimeout(() => toggleMiss(s));
+    if (q('.sp-nothere')) q('.sp-nothere').onclick = () => setTimeout(() => toggleMiss(s));
+    if (q('.sp-tried')) q('.sp-tried').onclick = () => setTimeout(() => {
+      const was = cat.tried.has(s.id), flip = () => { was ? cat.tried.add(s.id) : cat.tried.delete(s.id); cat.saveTried(); cat.refresh(); };
+      was ? cat.tried.delete(s.id) : cat.tried.add(s.id); cat.saveTried(); cat.refresh(); select(s);
+      toast(was ? 'Cofnięte' : '🤷 Zapisane: jeszcze nie spotkane, miejsce zostaje na mapie', { label: 'Cofnij', run() { flip(); map.closePopup(); } });
+    });
     q('.bp-next').onclick = () => setTimeout(() => nearest(cat, s));
     popup.setLatLng(ll(s.x, s.y)).setContent(d);
     if (fly) map.flyTo(ll(s.x, s.y), Math.max(map.getZoom(), 5), { duration: .6 });

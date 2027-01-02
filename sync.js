@@ -9,7 +9,8 @@
   const TOKEN = 'gta6-sync-token', GIST = 'gta6-sync-gist', BASE = 'gta6-sync-base', LAST = 'gta6-sync-last';
   // id lists (sets) and the hand-added buildings (objects with an id)
   const SETS = ['gta6-buildings-visited-v1', 'gta6-scoop-found-v1', 'gta6-styles-found-v1', 'gta6-net-found-v1',
-                'gta6-eggs-found-v1', 'gta6-events-found-v1', 'gta6-quests-found-v1', 'gta6-eggs-miss-v1', 'gta6-events-miss-v1'];
+                'gta6-eggs-found-v1', 'gta6-events-found-v1', 'gta6-quests-found-v1', 'gta6-eggs-miss-v1', 'gta6-events-miss-v1',
+                'gta6-eggs-tried-v1', 'gta6-events-tried-v1'];
   const OBJS = ['gta6-buildings-custom-v1'];
   const KEYS = [...SETS, ...OBJS];
   const API = 'https://api.github.com';
