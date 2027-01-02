@@ -1,3 +1,7 @@
-{"_": "wrong or duplicate places: dropped id -> the id that stays (ticks carry over); reason per entry in _why",
- "_why": {"random-event-369": "Swamp Witch listed twice; players place her by Cottonmouth Lake (random-event-022), not in Big Pine"},
- "random-event-369": "random-event-022"}
+{
+ "_": "wrong or duplicate places: dropped id -> the id that stays (ticks carry over); reason per entry in _why",
+ "_why": {
+  "random-event-369": "Swamp Witch listed twice; players place her by Cottonmouth Lake (random-event-022), not in Big Pine; confirmed by heistatlas.com (Longneck Trail, east of Cottonmouth Lake)"
+ },
+ "random-event-369": "random-event-022"
+}

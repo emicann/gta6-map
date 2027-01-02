@@ -1,1 +1,4 @@
-{"_": "id -> S (heard first, sound icon) / L (to look at) / \"\" (not known); overrides tools/cue.py"}
+{
+ "_": "id -> S (heard first, sound icon) / L (to look at) / \"\" (not known); overrides tools/cue.py",
+ "random-event-022": "S"
+}
