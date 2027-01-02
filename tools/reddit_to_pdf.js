@@ -2,13 +2,15 @@
 // Save all posts of a subreddit (no comments) as one PDF, oldest first.
 //
 //   npm i playwright && npx playwright install chromium   (first time)
-//   node tools/reddit_to_pdf.js [subreddit link]
+//   node tools/reddit_to_pdf.js [subreddit link] [--more]
 //
 // Writes <subreddit>.pdf next to this script, replacing the previous one, so
 // running it again is how to update. It reads Reddit's normal pages: first the
 // "new" feed, then each post it doesn't know yet. Posts already read are kept
 // in <subreddit>.json; delete that file to read everything again. Reddit lists
-// about the 1000 newest posts at most.
+// about the 1000 newest posts at most. --more gets past that: it also goes
+// through the top, hot and controversial lists and one list per flair, each
+// with its own limit. Once is enough, as posts already read are kept.
 //
 // If Reddit shows no posts, it asks you to log in in the browser window. The login is
 // kept in the folder reddit-profile, so treat that folder like a password.
@@ -18,7 +20,8 @@ const path = require('path');
 const readline = require('readline/promises');
 const { chromium } = require('playwright');
 
-const link = new URL(process.argv[2] || 'https://www.reddit.com/r/GTA6_playbook/');
+const more = process.argv.includes('--more');
+const link = new URL(process.argv.slice(2).find(a => !a.startsWith('--')) || 'https://www.reddit.com/r/GTA6_playbook/');
 const sub = (link.pathname.match(/^\/r\/([^/]+)/) || [])[1];
 if (!sub) { console.error('The link must contain /r/<subreddit>'); process.exit(2); }
 
@@ -29,19 +32,19 @@ const log = text => {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-// Open the subreddit's "new" feed, asking for a login only if no posts show up.
-async function openFeed(page) {
+// Open one of the subreddit's feeds. If no posts show up, ask for a login if allowed.
+async function openFeed(page, feed, ask) {
   for (let tries = 0; ; tries++) {
     let problem;
     try {
-      await page.goto(`${link.origin}/r/${sub}/new/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.goto(`${link.origin}/r/${sub}/${feed}`, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.locator('shreddit-post').first().waitFor({ state: 'attached', timeout: 20000 });
       return;
     } catch (e) {
       const text = (await page.locator('body').innerText().catch(() => '')).trim().replace(/\s+/g, ' ').slice(0, 200);
       problem = `No posts at ${page.url()} - the page says: ${text || e.message.split('\n')[0]}`;
     }
-    if (tries === 3 || !process.stdin.isTTY) throw new Error(problem);
+    if (!ask || tries === 3 || !process.stdin.isTTY) throw new Error(problem);
     log(problem);
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     await rl.question('In the browser window, log in or pass the check until you see Reddit. Then press Enter here. ');
@@ -49,16 +52,22 @@ async function openFeed(page) {
   }
 }
 
-// Scroll the feed to its end, or to posts we already have, and return the paths.
-async function listPosts(page, known, complete) {
+// Scroll the feed to its end, or to posts we already have if stopEarly is set.
+// Returns the posts' paths and adds the flairs it sees to the given set.
+async function listPosts(page, known, stopEarly, flairs) {
   const found = new Set();
   const start = `/r/${sub}/comments/`.toLowerCase();
   for (let idle = 0; idle < 10;) {
     const before = found.size;
-    const links = await page.locator('shreddit-post').evaluateAll(posts => posts.map(p => p.getAttribute('permalink')));
-    for (const l of links) if (l && l.toLowerCase().startsWith(start)) found.add(l);
+    const links = await page.locator('shreddit-post').evaluateAll(posts => posts.map(p => [p.getAttribute('permalink'),
+      p.querySelector('shreddit-post-flair')?.textContent.trim().replace(/\s+/g, ' ')]));
+    for (const [l, flair] of links) {
+      if (!l || !l.toLowerCase().startsWith(start)) continue;
+      found.add(l);
+      if (flair) flairs.add(flair);
+    }
     if (found.size > before) { idle = 0; log(`Found ${found.size} posts`); } else idle++;
-    if (complete && [...found].filter(l => known[l]).length >= 10) break;
+    if (stopEarly && [...found].filter(l => known[l]).length >= 10) break;
     await page.evaluate(() => { window.scrollBy(0, -300); window.scrollTo(0, document.body.scrollHeight); });
     await page.waitForTimeout(1500);
   }
@@ -190,9 +199,27 @@ ${posts.map(article).join('\n')}</body></html>`;
     const data = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, 'utf8')) : { complete: false, posts: {} };
     const keep = () => fs.writeFileSync(store, JSON.stringify(data));
 
-    await openFeed(page);
-    const links = await listPosts(page, data.posts, data.complete);
-    const todo = links.filter(l => !data.posts[l]);
+    const flairs = new Set(Object.values(data.posts).map(p => p.flair).filter(Boolean));
+    await openFeed(page, 'new/', true);
+    const links = new Set(await listPosts(page, data.posts, data.complete && !more, flairs));
+    if (more) {
+      const extra = async (name, feed) => {
+        log(`List: ${name}`);
+        try {
+          await openFeed(page, feed, false);
+          const before = links.size;
+          for (const l of await listPosts(page, data.posts, false, flairs)) links.add(l);
+          log(`${links.size - before} more posts from this list, ${links.size} in all`);
+        } catch (e) {
+          log(`Skipped this list: ${e.message}`);
+        }
+      };
+      for (const t of ['all', 'year', 'month']) await extra(`top, ${t}`, `top/?t=${t}`);
+      await extra('hot', 'hot/');
+      await extra('controversial', 'controversial/?t=all');
+      for (const f of flairs) await extra(`flair ${f}`, `new/?f=${encodeURIComponent(`flair_name:"${f}"`)}`);
+    }
+    const todo = [...links].filter(l => !data.posts[l]);
     log(`${todo.length} posts to read`);
     data.complete = false;
     // Pictures aren't needed until the PDF is made.
