@@ -5,10 +5,12 @@
 //   node tools/reddit_to_pdf.js [subreddit link]
 //
 // Writes <subreddit>.pdf next to this script, replacing the previous one, so
-// running it again is how to update. Reads Reddit's JSON listing, 100 posts at
-// a time; Reddit lists about the 1000 newest posts at most.
+// running it again is how to update. It reads Reddit's normal pages: first the
+// "new" feed, then each post it doesn't know yet. Posts already read are kept
+// in <subreddit>.json; delete that file to read everything again. Reddit lists
+// about the 1000 newest posts at most.
 //
-// If Reddit refuses, it asks you to log in in the browser window. The login is
+// If Reddit shows no posts, it asks you to log in in the browser window. The login is
 // kept in the folder reddit-profile, so treat that folder like a password.
 // Messages also go to reddit_to_pdf.log, for scheduled runs.
 const fs = require('fs');
@@ -27,64 +29,139 @@ const log = text => {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-async function getPage(page, after) {
-  const url = `${link.origin}/r/${sub}/new.json?limit=100&raw_json=1${after ? `&after=${after}` : ''}`;
-  let problem;
-  for (let tries = 0; tries < 4; tries++) {
+// Open the subreddit's "new" feed, asking for a login only if no posts show up.
+async function openFeed(page) {
+  for (let tries = 0; ; tries++) {
+    let problem;
     try {
-      const res = await page.goto(url, { timeout: 60000 });
-      const text = await res.text();
-      if (res.ok() && text.startsWith('{')) return JSON.parse(text).data;
-      problem = `Reddit answered ${res.status()}`;
+      await page.goto(`${link.origin}/r/${sub}/new/`, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.locator('shreddit-post').first().waitFor({ state: 'attached', timeout: 20000 });
+      return;
     } catch (e) {
-      problem = e.message.split('\n')[0];
+      const text = (await page.locator('body').innerText().catch(() => '')).trim().replace(/\s+/g, ' ').slice(0, 200);
+      problem = `No posts at ${page.url()} - the page says: ${text || e.message.split('\n')[0]}`;
     }
-    if (tries === 3) break;
-    if (/ 429$/.test(problem)) {
+    if (tries === 3 || !process.stdin.isTTY) throw new Error(problem);
+    log(problem);
+    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+    await rl.question('In the browser window, log in or pass the check until you see Reddit. Then press Enter here. ');
+    rl.close();
+  }
+}
+
+// Scroll the feed to its end, or to posts we already have, and return the paths.
+async function listPosts(page, known, complete) {
+  const found = new Set();
+  const start = `/r/${sub}/comments/`.toLowerCase();
+  for (let idle = 0; idle < 10;) {
+    const before = found.size;
+    const links = await page.locator('shreddit-post').evaluateAll(posts => posts.map(p => p.getAttribute('permalink')));
+    for (const l of links) if (l && l.toLowerCase().startsWith(start)) found.add(l);
+    if (found.size > before) { idle = 0; log(`Found ${found.size} posts`); } else idle++;
+    if (complete && [...found].filter(l => known[l]).length >= 10) break;
+    await page.evaluate(() => { window.scrollBy(0, -300); window.scrollTo(0, document.body.scrollHeight); });
+    await page.waitForTimeout(1500);
+  }
+  return [...found];
+}
+
+// Runs in a blank page: pick the post out of a Reddit page's HTML.
+function extract({ source, base }) {
+  const doc = new DOMParser().parseFromString(source, 'text/html');
+  const post = doc.querySelector('shreddit-post');
+  if (!post) return null;
+  const abs = u => { try { return new URL(u, base).href; } catch { return ''; } };
+  const biggest = img => {
+    const set = (img.getAttribute('srcset') || img.getAttribute('data-lazy-srcset') || '')
+      .split(/,\s+/).map(x => x.trim().split(/\s+/)).filter(x => x[0])
+      .sort((a, b) => parseFloat(b[1] || 0) - parseFloat(a[1] || 0));
+    return abs(set[0]?.[0] || img.getAttribute('src') || img.getAttribute('data-lazy-src') || '');
+  };
+  const get = name => post.getAttribute(name) || '';
+  const type = get('post-type');
+  const href = abs(get('content-href'));
+
+  // The same picture can appear twice, as itself and as a blurred background.
+  const pictures = new Map();
+  const add = src => { if (/^https?:/.test(src)) { const k = new URL(src).pathname; if (!pictures.has(k)) pictures.set(k, src); } };
+  if (type === 'image' && /\.(png|jpe?g|gif|webp)(\?|$)/i.test(href)) add(href);
+  else {
+    const media = post.querySelector('[slot="post-media-container"]');
+    const gallery = post.querySelector('gallery-carousel');
+    for (const img of (gallery || media)?.querySelectorAll(gallery ? 'li img' : 'img') || []) {
+      if (!/background/.test(img.className)) add(biggest(img));
+    }
+    const poster = post.querySelector('shreddit-player, shreddit-player-2, video')?.getAttribute('poster');
+    if (poster) add(abs(poster));
+  }
+
+  // Copy the text, keeping only plain formatting, links and pictures.
+  const text = post.querySelector('[slot="text-body"]');
+  let body = '';
+  if (text) {
+    const keep = /^(P|H[1-6]|UL|OL|LI|STRONG|B|EM|I|DEL|S|SUP|SUB|CODE|PRE|BLOCKQUOTE|TABLE|THEAD|TBODY|TR|TD|TH|BR|HR|FIGURE|FIGCAPTION)$/;
+    const copy = from => {
+      const out = document.createDocumentFragment();
+      for (const n of from.childNodes) {
+        if (n.nodeType === 3) out.append(n.data);
+        if (n.nodeType !== 1 || /^(SCRIPT|STYLE|TEMPLATE|BUTTON|SVG|NOSCRIPT)$/i.test(n.tagName)) continue;
+        let el = out;
+        if (n.tagName === 'IMG') { el = document.createElement('img'); el.setAttribute('src', biggest(n)); out.append(el); continue; }
+        if (n.tagName === 'A') {
+          el = document.createElement('a');
+          const to = abs(n.getAttribute('href') || '');
+          if (/^https?:/.test(to)) el.setAttribute('href', to);
+        } else if (keep.test(n.tagName)) el = document.createElement(n.tagName);
+        el.append(copy(n));
+        if (el !== out) out.append(el);
+      }
+      return out;
+    };
+    const box = document.createElement('div');
+    box.append(copy(text));
+    body = box.innerHTML;
+  }
+  return {
+    title: get('post-title') || post.querySelector('[slot="title"]')?.textContent.trim() || '',
+    author: get('author'), created: get('created-timestamp'),
+    flair: post.querySelector('shreddit-post-flair')?.textContent.trim().replace(/\s+/g, ' ') || '',
+    video: type === 'video',
+    href: /^(text|image|gallery|)$/.test(type) ? '' : href,
+    pictures: [...pictures.values()], body,
+  };
+}
+
+async function readPost(page, blank, permalink) {
+  const base = link.origin + permalink;
+  for (let tries = 0; tries < 3; tries++) {
+    const res = await page.goto(base, { waitUntil: 'commit', timeout: 60000 });
+    if (res.status() === 429) {
       log('Reddit asks to slow down, waiting a minute...');
       await sleep(60000);
-    } else if (process.stdin.isTTY) {
-      log(problem);
-      await page.goto(`${link.origin}/login/`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-      const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-      await rl.question('Log in to Reddit in the browser window, then come back here and press Enter. ');
-      rl.close();
-    } else {
-      await sleep(5000);
+      continue;
     }
+    let post = await blank.evaluate(extract, { source: await res.text(), base });
+    if (!post) {
+      await page.locator('shreddit-post').first().waitFor({ state: 'attached', timeout: 20000 });
+      post = await blank.evaluate(extract, { source: await page.content(), base });
+    }
+    return post;
   }
-  throw new Error(`Could not read the posts: ${problem}`);
+  throw new Error('Reddit keeps asking to slow down');
 }
 
-function images(p) {
-  if (p.gallery_data && p.media_metadata) {
-    return p.gallery_data.items.map(i => p.media_metadata[i.media_id]?.s).map(s => s && (s.u || s.gif)).filter(Boolean);
-  }
-  if (p.is_self) return []; // its images are links in the text, see body()
-  const preview = p.preview?.images?.[0]?.source?.url;
-  if (preview) return [preview];
-  return /\.(png|jpe?g|gif|webp)(\?|$)/i.test(p.url || '') ? [p.url] : [];
-}
+const anchor = permalink => `p-${permalink.split('/')[4]}`;
 
-function body(p) {
-  return (p.selftext_html || '')
-    // Reddit gives images in the text as plain links to the picture.
-    .replace(/<a href="(https:\/\/(?:preview|i)\.redd\.it\/[^"]+)"[^>]*>([\s\S]*?)<\/a>/g,
-      (_, src, text) => `<img src="${src}">${text.startsWith('http') ? '' : `<small>${text}</small>`}`)
-    .replace(/href="\//g, 'href="https://www.reddit.com/');
-}
-
-function article(post) {
-  const p = post.crosspost_parent_list?.[0] || post; // a crosspost's content is in the original
-  const gallery = images(p);
-  const outside = !p.is_self && !p.gallery_data && p.url && !/\/\/i\.redd\.it\//.test(p.url);
-  const date = new Date(post.created_utc * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
-  return `<article id="${esc(post.id)}"><h2>${esc(post.title)}</h2>
-<p class="by">u/${esc(post.author)} · ${date}${post.link_flair_text ? ` · ${esc(post.link_flair_text)}` : ''}
- · <a href="https://www.reddit.com${esc(post.permalink)}">open on Reddit</a></p>
-${outside ? `<p>${p.is_video ? 'Video' : 'Link'}: <a href="${esc(p.url)}">${esc(p.url)}</a></p>` : ''}
-${gallery.map(src => `<img src="${esc(src)}">`).join('\n')}
-${body(p)}</article>`;
+function article(p) {
+  const date = new Date(p.created);
+  const by = [p.author && `u/${esc(p.author)}`,
+    isNaN(date) ? '' : date.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }),
+    esc(p.flair), `<a href="https://www.reddit.com${esc(p.permalink)}">open on Reddit</a>`];
+  return `<article id="${esc(anchor(p.permalink))}"><h2>${esc(p.title)}</h2>
+<p class="by">${by.filter(Boolean).join(' · ')}</p>
+${p.href ? `<p>${p.video ? 'Video' : 'Link'}: <a href="${esc(p.href)}">${esc(p.href)}</a></p>` : ''}
+${p.pictures.map(src => `<img src="${esc(src)}">`).join('\n')}
+${p.body}</article>`;
 }
 
 const html = posts => `<!DOCTYPE html><html><head><meta charset="utf-8"><title>r/${esc(sub)}</title>
@@ -99,7 +176,7 @@ pre{white-space:pre-wrap;background:#f4f4f4;padding:8px} blockquote{border-left:
 table{border-collapse:collapse} td,th{border:1px solid #ccc;padding:3px 7px}
 nav{break-after:page}</style></head><body><nav><h1>r/${esc(sub)}</h1>
 <p class="by">${posts.length} posts, saved ${new Date().toLocaleDateString('en-GB')}</p><ol>
-${posts.map(p => `<li><a href="#${esc(p.id)}">${esc(p.title)}</a></li>`).join('\n')}</ol></nav>
+${posts.map(p => `<li><a href="#${esc(anchor(p.permalink))}">${esc(p.title)}</a></li>`).join('\n')}</ol></nav>
 ${posts.map(article).join('\n')}</body></html>`;
 
 (async () => {
@@ -107,31 +184,48 @@ ${posts.map(article).join('\n')}</body></html>`;
     { headless: false, viewport: { width: 1000, height: 900 } });
   try {
     const page = browser.pages()[0] || await browser.newPage();
-    await page.goto(`${link.origin}/r/${sub}/`, { waitUntil: 'domcontentloaded', timeout: 60000 }).catch(() => {});
-    const posts = new Map();
-    let after;
-    do {
-      const data = await getPage(page, after);
-      for (const { data: p } of data.children) posts.set(p.id, p);
-      log(`Read ${posts.size} posts`);
-      after = data.after;
-      if (after) await sleep(1000);
-    } while (after);
-    if (!posts.size) throw new Error(`No posts in r/${sub}`);
+    const blank = await browser.newPage();
+    await page.bringToFront();
+    const store = path.join(__dirname, `${sub}.json`);
+    const data = fs.existsSync(store) ? JSON.parse(fs.readFileSync(store, 'utf8')) : { complete: false, posts: {} };
+    const keep = () => fs.writeFileSync(store, JSON.stringify(data));
+
+    await openFeed(page);
+    const links = await listPosts(page, data.posts, data.complete);
+    const todo = links.filter(l => !data.posts[l]);
+    log(`${todo.length} posts to read`);
+    data.complete = false;
+    // Pictures aren't needed until the PDF is made.
+    await page.route(/redd\.it|redditmedia\.com/, r => r.abort());
+    for (let i = 0, inRow = 0; i < todo.length && inRow < 5; i++) {
+      try {
+        data.posts[todo[i]] = { ...await readPost(page, blank, todo[i]), permalink: todo[i] };
+        inRow = 0;
+      } catch (e) {
+        log(`Could not read ${todo[i]}: ${e.message.split('\n')[0]}`);
+        if (++inRow === 5) log('Five in a row failed, so Reddit is probably refusing. Run this again later to continue.');
+      }
+      if ((i + 1) % 20 === 0) { keep(); log(`Read ${i + 1} of ${todo.length}`); }
+      await sleep(500); // go easy on Reddit
+    }
+    const posts = Object.values(data.posts);
+    data.complete = todo.every(l => data.posts[l]);
+    keep();
+    if (!data.complete) process.exitCode = 1;
+    if (!posts.length) throw new Error('No posts could be read');
 
     log('Loading pictures and making the PDF...');
-    await page.goto('about:blank');
-    const sorted = [...posts.values()].sort((a, b) => a.created_utc - b.created_utc);
-    await page.setContent(html(sorted), { timeout: 600000 })
+    const sorted = posts.sort((a, b) => new Date(a.created) - new Date(b.created));
+    await blank.setContent(html(sorted), { timeout: 600000 })
       .catch(() => log('Some pictures took too long, going on without them'));
-    const bad = await page.evaluate(() => [...document.images].filter(i => !i.naturalWidth).map(i => i.src));
+    const bad = await blank.evaluate(() => [...document.images].filter(i => !i.naturalWidth).map(i => i.src));
     if (bad.length) log(`${bad.length} of the pictures did not load, for example:\n${bad.slice(0, 5).join('\n')}`);
     const out = path.join(__dirname, `${sub}.pdf`);
-    await page.pdf({
+    await blank.pdf({
       path: out, format: 'A4', printBackground: true,
       margin: { top: '14mm', bottom: '14mm', left: '12mm', right: '12mm' },
     });
-    log(`Done: ${posts.size} posts in ${out}`);
+    log(`Done: ${posts.length} posts in ${out}${data.complete ? '' : ' (some are missing, run this again to add them)'}`);
   } finally {
     await browser.close();
   }
