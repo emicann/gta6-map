@@ -94,6 +94,7 @@ from when import tag as when_tag
 from cue import cue as cue_of
 PLX = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pl_extra.json'), encoding='utf-8')).items() if not k.startswith('_')}
 DROPS = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'drops.json'))).items() if not k.startswith('_')}
+XEV = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extra_events.json'), encoding='utf-8')).items() if not k.startswith('_')}
 CUES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cues.json'))).items() if not k.startswith('_')}
 from groups import norm as group_norm
 EXTRA = {i: k for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_extra.json'))).items() for i in v}
@@ -126,6 +127,15 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
                       ' · '.join(when_tag(i.get('description'))), EXTRA.get(i['id']) or group_norm(i['name']),
                       ref_of(i) if i['kind'] == 'easteregg' else '',
                       CUES.get(i['id'], cue_of(i.get('description')).replace('L', ''))])
+    if kind == 'event':
+        # uncertain: placed from another guide's written location (field 15 = source)
+        for xid, (x0, y0, name, desc, party, when, src) in XEV.items():
+            rnd = random.Random(int(hashlib.sha256(xid.encode()).hexdigest(), 16))
+            a = rnd.uniform(0, 2 * math.pi); r = RADIUS * 0.7 * math.sqrt(rnd.random())
+            s, sd = street(x0, y0)
+            where = ('Szukaj ' + (f'przy ulicy {s}' if sd < 1.5 else f'niedaleko ulicy {s}') + '.') if sd < 5 else 'Szukaj z dala od ulic, w terenie.'
+            items.append([xid, round(x0 + r * math.cos(a), 2), round(y0 + r * math.sin(a), 2), name, desc, place(x0, y0), where, party,
+                          x0, y0, when, '', '', CUES.get(xid, ''), src])
     cnt = collections.Counter(x[11] for x in items)
     for x in items:
         if cnt[x[11]] < 2: x[11] = ''
