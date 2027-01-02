@@ -93,6 +93,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from when import tag as when_tag
 from cue import cue as cue_of
 PLX = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pl_extra.json'), encoding='utf-8')).items() if not k.startswith('_')}
+DROPS = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'drops.json'))).items() if not k.startswith('_')}
 CUES = {k: v for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'cues.json'))).items() if not k.startswith('_')}
 from groups import norm as group_norm
 EXTRA = {i: k for k, v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'groups_extra.json'))).items() for i in v}
@@ -111,7 +112,7 @@ SRC = ('Open GTA 6 Map (fbritoferreira), CC BY 4.0, https://github.com/fbritofer
 for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'events.json', 'random events')]:
     items = []
     for i in L:
-        if MOVES.get(i['id'], i['kind']) != kind: continue
+        if MOVES.get(i['id'], i['kind']) != kind or i['id'] in DROPS: continue
         rnd = random.Random(int(hashlib.sha256(i['id'].encode()).hexdigest(), 16))
         a = rnd.uniform(0, 2 * math.pi); r = RADIUS * 0.7 * math.sqrt(rnd.random())
         x = PLX.get(i['id'], {})
@@ -128,7 +129,8 @@ for kind, out, label in [('easteregg', 'eggs.json', 'easter eggs'), ('event', 'e
     cnt = collections.Counter(x[11] for x in items)
     for x in items:
         if cnt[x[11]] < 2: x[11] = ''
-    json.dump({'source': SRC % label, 'radius': RADIUS,
+    own = {x[0] for x in items}
+    json.dump({'source': SRC % label, 'radius': RADIUS, 'redirect': {k: v for k, v in DROPS.items() if v in own},
                'note': 'Each circle centre is moved by up to 0.7 x radius from the real spot on purpose; the exact spot (last two fields) is shown only after the third hint.', 'items': items},
               open(f'{args.out}/{out}', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
     print(out, len(items), collections.Counter(x[7] for x in items), 'when', sum(1 for x in items if x[10]), 'grouped', sum(1 for x in items if x[11]))
